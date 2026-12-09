@@ -86,6 +86,27 @@ while true; do
       ;;
     FAILED|STOPPED|TIMEOUT|ERROR|EXPIRED)
       echo "El job de Glue terminó con error: ${STATE}" >&2
+      echo "--- Mensaje de error de Glue ---" >&2
+      aws glue get-job-run \
+        --region "${REGION}" \
+        --job-name "${JOB_NAME}" \
+        --run-id "${JOB_RUN_ID}" \
+        --query 'JobRun.ErrorMessage' \
+        --output text \
+        --no-cli-pager >&2 || true
+      LOG_GROUP="$(terraform -chdir="${TF_DIR}" output -raw glue_error_log_group_name 2>/dev/null || true)"
+      if [[ -n "${LOG_GROUP}" ]]; then
+        echo "--- Últimas líneas con error en ${LOG_GROUP} (última hora) ---" >&2
+        aws logs filter-log-events \
+          --region "${REGION}" \
+          --log-group-name "${LOG_GROUP}" \
+          --start-time "$(( ($(date +%s) - 3600) * 1000 ))" \
+          --filter-pattern '?Error ?Exception ?Traceback ?ERROR' \
+          --query 'events[].message' \
+          --output text \
+          --no-cli-pager 2>/dev/null | tr '\t' '\n' | tail -n 30 >&2 || true
+      fi
+      echo "Copia todo lo anterior en errores.txt para diagnosticarlo." >&2
       exit 1
       ;;
   esac

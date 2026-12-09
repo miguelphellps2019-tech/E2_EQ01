@@ -2,7 +2,7 @@
  "get": "standings",
  "parameters": {
   "league": "1",
-  "season": "2026"
+  "season": "2024"
  },
  "errors": [],
  "results": 4,
@@ -11,7 +11,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -55,7 +55,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -99,7 +99,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -143,7 +143,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",

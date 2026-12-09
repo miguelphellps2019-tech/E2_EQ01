@@ -1,7 +1,12 @@
 variable "aws_region" {
   description = "AWS Region for every resource. Keep all services in one Region to avoid cross-Region transfer charges."
   type        = string
-  default     = "us-east-1"
+  default     = "us-east-2"
+
+  validation {
+    condition     = var.aws_region != "us-east-1"
+    error_message = "La cuenta del curso tiene una SCP que niega S3, DynamoDB, Glue y SQS en us-east-1. Usa us-east-2."
+  }
 }
 
 variable "project_name" {
@@ -38,13 +43,13 @@ variable "league_id" {
 }
 
 variable "season" {
-  description = "NFL season to ingest (season N runs Sep N to Feb N+1). Athena named queries use this value. If the API plan does not include it, Lambda falls back to earlier seasons (see season_fallback_years)."
+  description = "NFL season to ingest (season N runs Sep N to Feb N+1). The API-Sports free plan only allows 2022-2024."
   type        = number
-  default     = 2026
+  default     = 2024
 
   validation {
-    condition     = var.season >= 2010 && var.season <= 2034 && floor(var.season) == var.season
-    error_message = "season must be an integer between 2010 and 2034."
+    condition     = var.season >= 2022 && var.season <= 2024 && floor(var.season) == var.season
+    error_message = "El plan gratuito de API-Sports solo permite las temporadas 2022 a 2024."
   }
 }
 
@@ -99,17 +104,6 @@ variable "extra_tags" {
   description = "Additional tags applied to supported resources."
   type        = map(string)
   default     = {}
-}
-
-variable "season_fallback_years" {
-  description = "How many earlier seasons Lambda may try when the API plan does not include var.season (each rejected season costs one API request)."
-  type        = number
-  default     = 3
-
-  validation {
-    condition     = var.season_fallback_years >= 0 && var.season_fallback_years <= 5
-    error_message = "season_fallback_years must be between 0 and 5."
-  }
 }
 
 variable "focus_team" {

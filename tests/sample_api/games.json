@@ -2,7 +2,7 @@
  "get": "games",
  "parameters": {
   "league": "1",
-  "season": "2026"
+  "season": "2024"
  },
  "errors": [],
  "results": 7,
@@ -14,9 +14,9 @@
     "week": "Week 1",
     "date": {
      "timezone": "UTC",
-     "date": "2026-09-13",
+     "date": "2024-09-13",
      "time": "17:00",
-     "timestamp": 1789318800
+     "timestamp": 1726246800
     },
     "venue": {
      "name": "Acrisure Stadium",
@@ -31,7 +31,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -77,9 +77,9 @@
     "week": "Week 1",
     "date": {
      "timezone": "UTC",
-     "date": "2026-09-13",
+     "date": "2024-09-13",
      "time": "20:25",
-     "timestamp": 1789331100
+     "timestamp": 1726259100
     },
     "venue": {
      "name": "M&T Bank Stadium",
@@ -94,7 +94,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -140,9 +140,9 @@
     "week": "Week 2",
     "date": {
      "timezone": "UTC",
-     "date": "2026-09-20",
+     "date": "2024-09-20",
      "time": "17:00",
-     "timestamp": 1789923600
+     "timestamp": 1726851600
     },
     "venue": {
      "name": "Paycor Stadium",
@@ -157,7 +157,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -203,9 +203,9 @@
     "week": "Week 2",
     "date": {
      "timezone": "UTC",
-     "date": "2026-09-21",
+     "date": "2024-09-21",
      "time": "00:20",
-     "timestamp": 1789950000
+     "timestamp": 1726878000
     },
     "venue": {
      "name": "Huntington Bank Field",
@@ -220,7 +220,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -266,9 +266,9 @@
     "week": "Week 4",
     "date": {
      "timezone": "UTC",
-     "date": "2026-10-04",
+     "date": "2024-10-04",
      "time": "17:00",
-     "timestamp": 1791133200
+     "timestamp": 1728061200
     },
     "venue": {
      "name": "Acrisure Stadium",
@@ -283,7 +283,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -329,9 +329,9 @@
     "week": "Week 4",
     "date": {
      "timezone": "UTC",
-     "date": "2026-10-04",
+     "date": "2024-10-04",
      "time": "20:05",
-     "timestamp": 1791144300
+     "timestamp": 1728072300
     },
     "venue": {
      "name": "Huntington Bank Field",
@@ -346,7 +346,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",
@@ -392,9 +392,9 @@
     "week": "Week 15",
     "date": {
      "timezone": "UTC",
-     "date": "2026-12-13",
+     "date": "2024-12-13",
      "time": "18:00",
-     "timestamp": 1797184800
+     "timestamp": 1734112800
     },
     "venue": {
      "name": "M&T Bank Stadium",
@@ -409,7 +409,7 @@
    "league": {
     "id": 1,
     "name": "NFL",
-    "season": "2026",
+    "season": "2024",
     "logo": "",
     "country": {
      "name": "USA",

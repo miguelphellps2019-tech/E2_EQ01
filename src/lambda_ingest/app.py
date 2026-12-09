@@ -4,10 +4,9 @@ La función hace tres llamadas (games, teams, standings), guarda la respuesta
 original más metadatos de ingesta en S3 raw/, actualiza una tabla operacional
 pequeña en DynamoDB e inicia el job de AWS Glue.
 
-Temporada: ``SEASON`` puede ser un año (p. ej. 2026) o ``auto`` (temporada NFL en
-curso: el año actual a partir de agosto, el anterior de enero a julio). Si el
-plan de API-Sports no incluye esa temporada y ``SEASON_FALLBACK_YEARS`` > 0, se
-intenta con temporadas anteriores y se usa la más reciente disponible.
+Temporada: ``SEASON`` es un año fijo (por defecto 2024, la más reciente que
+permite el plan gratuito de API-Sports: 2022–2024). Si el plan rechaza la
+temporada, la Lambda falla con un mensaje claro tras una sola solicitud.
 
 No requiere paquetes de terceros: boto3 viene en el runtime de Lambda y HTTP usa urllib.
 """
@@ -39,8 +38,7 @@ RAW_PREFIX = os.getenv("RAW_PREFIX", "raw").strip("/")
 DDB_TABLE_NAME = os.environ["DDB_TABLE_NAME"]
 GLUE_JOB_NAME = os.environ["GLUE_JOB_NAME"]
 LEAGUE_ID = int(os.getenv("LEAGUE_ID", "1"))  # 1 = NFL
-SEASON_SETTING = os.getenv("SEASON", "auto").strip().lower()
-SEASON_FALLBACK_YEARS = int(os.getenv("SEASON_FALLBACK_YEARS", "3"))
+SEASON = int(os.getenv("SEASON", "2024"))
 PRIMARY_ENDPOINT = "games"
 ENDPOINTS = tuple(
     endpoint.strip()
@@ -92,17 +90,6 @@ def _to_int(value: Any) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
-
-
-def _current_nfl_season(now: datetime) -> int:
-    """La temporada NFL N va de septiembre de N a febrero de N+1."""
-
-    return now.year if now.month >= 8 else now.year - 1
-
-
-def _candidate_seasons(now: datetime) -> list[int]:
-    first = _current_nfl_season(now) if SEASON_SETTING == "auto" else int(SEASON_SETTING)
-    return [first - offset for offset in range(SEASON_FALLBACK_YEARS + 1)]
 
 
 def _api_key() -> str:
@@ -242,30 +229,26 @@ def _get_json(
 
 
 def _fetch_season(
-    api_key: str, now: datetime, deadline: float | None
-) -> tuple[int, dict[str, tuple[dict[str, Any], dict[str, str], str]], list[str]]:
-    """Busca la temporada más reciente disponible empezando por ``games``.
+    api_key: str, season: int, deadline: float | None
+) -> dict[str, tuple[dict[str, Any], dict[str, str], str]]:
+    """Descarga los endpoints de una temporada, empezando por ``games``.
 
-    Solo cuando ``games`` responde con datos se piden los demás endpoints, así
-    cada temporada rechazada cuesta una sola solicitud de la cuota diaria.
+    Si el plan no incluye la temporada, ``games`` falla y no se gastan más
+    solicitudes de la cuota diaria en los demás endpoints.
     """
 
-    skipped: list[str] = []
-    for season in _candidate_seasons(now):
-        try:
-            primary = _get_json(PRIMARY_ENDPOINT, api_key, season, deadline)
-        except SeasonUnavailableError as exc:
-            LOGGER.warning("Temporada %s no disponible: %s", season, exc)
-            skipped.append(f"{season}: {exc}")
-            continue
-        fetched = {PRIMARY_ENDPOINT: primary}
-        for endpoint in ENDPOINTS:
-            if endpoint != PRIMARY_ENDPOINT:
-                fetched[endpoint] = _get_json(endpoint, api_key, season, deadline)
-        return season, fetched, skipped
-    raise ApiSportsError(
-        "Ninguna temporada candidata está disponible en el plan: " + " | ".join(skipped)
-    )
+    try:
+        primary = _get_json(PRIMARY_ENDPOINT, api_key, season, deadline)
+    except SeasonUnavailableError as exc:
+        raise SeasonUnavailableError(
+            f"Tu plan de API-Sports no incluye la temporada {season} ({exc}). "
+            "El plan gratuito solo permite 2022 a 2024: ajusta 'season' en terraform.tfvars."
+        ) from exc
+    fetched = {PRIMARY_ENDPOINT: primary}
+    for endpoint in ENDPOINTS:
+        if endpoint != PRIMARY_ENDPOINT:
+            fetched[endpoint] = _get_json(endpoint, api_key, season, deadline)
+    return fetched
 
 
 def _raw_key(entity: str, run_id: str, now: datetime) -> str:
@@ -511,7 +494,7 @@ def lambda_handler(event: Mapping[str, Any] | None, context: Any) -> dict[str, A
         run_id,
         invocation_id,
         LEAGUE_ID,
-        SEASON_SETTING,
+        SEASON,
         ENDPOINTS,
     )
 
@@ -522,7 +505,8 @@ def lambda_handler(event: Mapping[str, Any] | None, context: Any) -> dict[str, A
         api_key = _api_key()
         # Se descargan todos los endpoints antes de escribir, para que un fallo de
         # la fuente no deje una fotografía diaria incompleta.
-        season, fetched, skipped = _fetch_season(api_key, now, _deadline(context))
+        season = SEASON
+        fetched = _fetch_season(api_key, season, _deadline(context))
 
         raw_objects: dict[str, str] = {}
         raw_bytes: dict[str, int] = {}
@@ -547,8 +531,6 @@ def lambda_handler(event: Mapping[str, Any] | None, context: Any) -> dict[str, A
         "invocation_id": invocation_id,
         "league_id": LEAGUE_ID,
         "season": season,
-        "season_requested": SEASON_SETTING,
-        "seasons_skipped": skipped,
         "counts": counts,
         "raw_bytes": raw_bytes,
         "raw_objects": raw_objects,

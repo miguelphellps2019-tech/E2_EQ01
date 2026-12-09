@@ -16,7 +16,7 @@ os.environ.update(
         "DDB_TABLE_NAME": "test-table",
         "GLUE_JOB_NAME": "test-job",
         "LEAGUE_ID": "1",
-        "SEASON": "2026",
+        "SEASON": "2024",
     }
 )
 
@@ -45,10 +45,10 @@ def test_game_item_shape() -> None:
                     "id": 123,
                     "stage": "Regular Season",
                     "week": "Week 1",
-                    "date": {"timezone": "UTC", "date": "2026-09-13", "time": "17:00", "timestamp": 1789318800},
+                    "date": {"timezone": "UTC", "date": "2024-09-08", "time": "17:00", "timestamp": 1725814800},
                     "status": {"short": "FT", "long": "Finished"},
                 },
-                "league": {"id": 1, "season": "2026"},
+                "league": {"id": 1, "season": "2024"},
                 "teams": {
                     "home": {"id": 22, "name": "Pittsburgh Steelers"},
                     "away": {"id": 9, "name": "Cleveland Browns"},
@@ -58,19 +58,13 @@ def test_game_item_shape() -> None:
         ]
     }
     now = datetime(2026, 12, 9, tzinfo=timezone.utc)
-    item = app._game_items(payload, "run-1", now, 2026)[0]
+    item = app._game_items(payload, "run-1", now, 2024)[0]
     assert item["pk"] == "GAME#123"
-    assert item["gsi1pk"] == "LEAGUE#1#SEASON#2026"
-    assert item["kickoff"].startswith("2026-09-13T17:00")
+    assert item["gsi1pk"] == "LEAGUE#1#SEASON#2024"
+    assert item["kickoff"].startswith("2024-09-08T17:00")
     assert item["home_points"] == 24
     assert item["away_points"] == 20
     assert item["expires_at"] > int(now.timestamp())
-
-
-def test_current_nfl_season_rolls_over_in_august() -> None:
-    assert app._current_nfl_season(datetime(2026, 12, 9, tzinfo=timezone.utc)) == 2026
-    assert app._current_nfl_season(datetime(2027, 1, 20, tzinfo=timezone.utc)) == 2026
-    assert app._current_nfl_season(datetime(2027, 8, 1, tzinfo=timezone.utc)) == 2027
 
 
 def test_plan_error_is_season_unavailable() -> None:

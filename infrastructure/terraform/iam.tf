@@ -90,6 +90,10 @@ resource "aws_iam_role_policy_attachment" "glue_service_role" {
   policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/service-role/AWSGlueServiceRole"
 }
 
+# El bucket es exclusivo de este proyecto. Se da acceso a todo el bucket en
+# lugar de prefijos sueltos porque Spark/EMRFS también escribe marcadores
+# (curated_$folder$, _temporary/) fuera de curated/*, y el job borra la
+# temporada anterior antes de reescribirla.
 data "aws_iam_policy_document" "glue_data_lake" {
   statement {
     sid = "ListDataLake"
@@ -102,31 +106,16 @@ data "aws_iam_policy_document" "glue_data_lake" {
   }
 
   statement {
-    sid = "ReadRawAndScript"
+    sid = "ReadWriteDataLakeObjects"
     actions = [
       "s3:GetObject",
-      "s3:GetObjectVersion"
-    ]
-    resources = [
-      "${aws_s3_bucket.data_lake.arn}/raw/*",
-      "${aws_s3_bucket.data_lake.arn}/glue-assets/*",
-      "${aws_s3_bucket.data_lake.arn}/curated/*",
-      "${aws_s3_bucket.data_lake.arn}/glue-temp/*"
-    ]
-  }
-
-  statement {
-    sid = "WriteCuratedAndTemp"
-    actions = [
+      "s3:GetObjectVersion",
       "s3:PutObject",
       "s3:DeleteObject",
       "s3:AbortMultipartUpload",
       "s3:ListMultipartUploadParts"
     ]
-    resources = [
-      "${aws_s3_bucket.data_lake.arn}/curated/*",
-      "${aws_s3_bucket.data_lake.arn}/glue-temp/*"
-    ]
+    resources = ["${aws_s3_bucket.data_lake.arn}/*"]
   }
 }
 

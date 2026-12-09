@@ -37,7 +37,6 @@ resource "aws_lambda_function" "ingest" {
       GLUE_JOB_NAME          = local.glue_job_name
       LEAGUE_ID              = tostring(var.league_id)
       SEASON                 = tostring(var.season)
-      SEASON_FALLBACK_YEARS  = tostring(var.season_fallback_years)
       ENDPOINTS              = "games,teams,standings"
       GAME_TTL_DAYS          = "400"
       RUN_TTL_DAYS           = "30"
@@ -79,9 +78,10 @@ resource "aws_glue_job" "raw_to_curated" {
   glue_version      = "5.0"
   worker_type       = "G.1X"
   number_of_workers = 2
-  timeout           = 20
-  max_retries       = 1
-  execution_class   = "STANDARD"
+  timeout           = 10
+  # Sin reintento automático: un fallo se ve de inmediato y no cuesta el doble.
+  max_retries     = 0
+  execution_class = "STANDARD"
 
   command {
     name            = "glueetl"
@@ -90,9 +90,9 @@ resource "aws_glue_job" "raw_to_curated" {
   }
 
   default_arguments = {
-    "--job-language"            = "python"
-    "--enable-metrics"          = "true"
-    "--enable-glue-datacatalog" = "true"
+    "--job-language"   = "python"
+    "--enable-metrics" = "true"
+    # El job escribe Parquet por ruta; no necesita el Data Catalog como metastore.
     # Los prefijos personalizados de logs solo se aplican con logging continuo;
     # sin esta bandera, los log groups glue_error/glue_output quedarían vacíos.
     "--enable-continuous-cloudwatch-log" = "true"

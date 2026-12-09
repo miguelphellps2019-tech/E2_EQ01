@@ -66,17 +66,6 @@ def render_sql(
     )
 
 
-def season_from_last_run(evidence_dir: Path) -> int | None:
-    """Temporada que realmente usó la Lambda (puede ser anterior a la pedida
-    si el plan de API-Sports no incluye la temporada en curso)."""
-
-    response_file = evidence_dir / "lambda-manual-response.json"
-    try:
-        return int(json.loads(response_file.read_text(encoding="utf-8"))["season"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
-
 def wait_for_query(client: Any, execution_id: str, poll_seconds: float) -> dict[str, Any]:
     while True:
         response = client.get_query_execution(QueryExecutionId=execution_id)
@@ -117,7 +106,7 @@ def estimated_cost_usd(scanned_bytes: int) -> float:
 def main() -> int:
     args = parse_args()
     values: dict[str, Any] = {}
-    required = [args.region, args.database, args.workgroup, args.league_id, args.team]
+    required = [args.region, args.database, args.workgroup, args.league_id, args.season, args.team]
     if any(value is None for value in required):
         values = terraform_outputs(args.terraform_dir)
 
@@ -125,7 +114,7 @@ def main() -> int:
     database = args.database or values["glue_database_name"]
     workgroup = args.workgroup or values["athena_workgroup_name"]
     league_id = args.league_id or int(values["league_id"])
-    season = args.season or season_from_last_run(args.evidence_dir) or int(values["season"])
+    season = args.season or int(values["season"])
     team = args.team or values.get("focus_team", "Pittsburgh Steelers")
 
     args.evidence_dir.mkdir(parents=True, exist_ok=True)

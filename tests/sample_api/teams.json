@@ -2,7 +2,7 @@
  "get": "teams",
  "parameters": {
   "league": "1",
-  "season": "2026"
+  "season": "2024"
  },
  "errors": [],
  "results": 4,
