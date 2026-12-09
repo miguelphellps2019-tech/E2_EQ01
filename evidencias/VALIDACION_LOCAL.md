@@ -5,7 +5,8 @@
 
 ## Resultado
 
-- `pytest -q`: **6 pruebas aprobadas**.
+- `pytest -q`: **14 pruebas aprobadas** (actualizado el 9 de diciembre de 2026; incluye la simulación con moto y el contrato de esquema).
+- `terraform fmt -check` y `terraform validate` (Terraform 1.9.8, AWS provider 6.75.0): **aprobados**; solo quedan avisos de deprecación de `hash_key`/`range_key` en DynamoDB.
 - `python3 -m compileall -q src scripts tests`: **sin errores de sintaxis**.
 - `bash -n scripts/*.sh`: **sin errores de sintaxis**.
 - Revisión estática de referencias Terraform: **sin referencias locales o variables faltantes**.

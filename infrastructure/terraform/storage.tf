@@ -226,6 +226,19 @@ resource "aws_s3_bucket_lifecycle_configuration" "data_lake" {
     }
   }
 
+  # Con versionado, cada "expiration" deja un delete marker. Esta regla limpia
+  # los marcadores que ya no tienen versiones debajo.
+  rule {
+    id     = "expired-delete-marker-cleanup"
+    status = "Enabled"
+
+    filter {}
+
+    expiration {
+      expired_object_delete_marker = true
+    }
+  }
+
   rule {
     id     = "abort-incomplete-multipart-uploads"
     status = "Enabled"

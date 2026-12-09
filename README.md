@@ -95,6 +95,13 @@ E2_EQ01/
 └── tests/
 ```
 
+## Documentación adicional
+
+- **[Guía desde cero](docs/GUIA_DESDE_CERO.md)**: paso a paso para abrir, desplegar, verificar y destruir el proyecto.
+- **[Presentación interactiva](docs/presentacion.html)**: arquitectura, simulación del flujo y decisiones (abrir en el navegador).
+- **[Simulación local](evidencias/SIMULACION_LOCAL.md)**: prueba del pipeline sin AWS ni API key.
+- **[Revisión de errores](docs/REVISION_ERRORES.md)**: hallazgos corregidos y pendientes.
+
 ## Prerrequisitos
 
 - Cuenta AWS con permisos para IAM, S3, Lambda, EventBridge Scheduler, SQS, SSM, DynamoDB, Glue, Athena y CloudWatch.
@@ -132,7 +139,7 @@ Los nombres del bucket incluyen el ID de cuenta y un sufijo aleatorio, por lo qu
 ./scripts/bootstrap_api_key.sh us-east-1 /e2/eq01/api-sports/key
 ```
 
-El script solicita la clave sin mostrarla y crea un parámetro SSM `SecureString`. No pase la clave como variable Terraform: hacerlo la guardaría en el estado.
+El script solicita la clave sin mostrarla y crea un parámetro SSM `SecureString`. Esta es la opción **más segura**: la clave no entra al estado de Terraform ni a las variables de entorno de Lambda. Si la cuenta bloquea `ssm:PutParameter` (SCP del curso), use la alternativa de `deploy.sh` (`TF_VAR_api_key`), descrita en el inicio rápido, y tenga en cuenta que la clave quedará en `terraform.tfstate` y en la configuración de Lambda.
 
 Comprobación segura, sin imprimir el valor:
 
@@ -300,6 +307,8 @@ pytest -q
 ```
 
 La compilación local valida sintaxis; el script Glue solo puede ejecutarse realmente dentro del runtime de AWS Glue.
+
+`tests/test_pipeline_simulation.py` ejecuta la Lambda completa contra AWS simulado (moto) y respuestas de ejemplo de API-Football; `tests/test_schema_contract.py` verifica que las columnas que escribe Glue coincidan con el Glue Catalog. Véase [evidencias/SIMULACION_LOCAL.md](evidencias/SIMULACION_LOCAL.md).
 
 ## Limpieza al terminar
 

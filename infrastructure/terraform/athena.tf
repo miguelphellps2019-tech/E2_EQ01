@@ -1,7 +1,7 @@
 resource "aws_athena_workgroup" "analytics" {
-  name        = local.workgroup_name
-  description = "Controlled Athena workgroup for ${var.project_name}"
-  state       = "ENABLED"
+  name          = local.workgroup_name
+  description   = "Controlled Athena workgroup for ${var.project_name}"
+  state         = "ENABLED"
   force_destroy = true
 
   configuration {

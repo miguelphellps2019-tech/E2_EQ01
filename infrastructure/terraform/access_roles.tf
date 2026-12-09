@@ -53,8 +53,10 @@ data "aws_iam_policy_document" "data_engineer" {
   statement {
     sid = "OperatePipeline"
     actions = [
+      # Sin lambda:GetFunction / GetFunctionConfiguration: ambas devuelven las
+      # variables de entorno en texto plano, incluida API_KEY cuando se usa
+      # TF_VAR_api_key. El ingeniero opera la Lambda, pero no lee la clave.
       "lambda:InvokeFunction",
-      "lambda:GetFunction",
       "glue:StartJobRun",
       "glue:GetJob",
       "glue:GetJobRun",

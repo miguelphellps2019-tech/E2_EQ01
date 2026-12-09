@@ -43,9 +43,9 @@ resource "random_id" "bucket_suffix" {
 locals {
   resource_prefix = substr(replace(lower(var.project_name), "_", "-"), 0, 36)
   bucket_name     = "${local.resource_prefix}-${data.aws_caller_identity.current.account_id}-${random_id.bucket_suffix.hex}"
-  lambda_name    = "${local.resource_prefix}-ingest"
-  glue_job_name  = "${local.resource_prefix}-raw-to-curated"
-  database_name  = replace("${local.resource_prefix}_analytics", "-", "_")
-  workgroup_name = "${local.resource_prefix}-wg"
-  ddb_table_name = "${local.resource_prefix}-operational"
+  lambda_name     = "${local.resource_prefix}-ingest"
+  glue_job_name   = "${local.resource_prefix}-raw-to-curated"
+  database_name   = replace("${local.resource_prefix}_analytics", "-", "_")
+  workgroup_name  = "${local.resource_prefix}-wg"
+  ddb_table_name  = "${local.resource_prefix}-operational"
 }

@@ -93,6 +93,26 @@ def latest_by(df: DataFrame, business_keys: list[str]) -> DataFrame:
     ).drop("_row_number")
 
 
+def purge_league_seasons(df: DataFrame, entity: str) -> None:
+    """Borra curated/<entity>/league_id=X/season=Y/ antes de reescribir.
+
+    Con partitionOverwriteMode=dynamic solo se reemplazan las particiones que
+    reciben filas. Si un partido se reprograma a otro mes, su versión anterior
+    quedaría en la partición vieja y Athena lo contaría dos veces. Como cada
+    corrida trae la temporada completa, se reemplaza la temporada entera.
+    """
+
+    jvm = spark.sparkContext._jvm
+    hadoop_conf = spark.sparkContext._jsc.hadoopConfiguration()
+    for row in df.select("league_id", "season").distinct().collect():
+        path = jvm.org.apache.hadoop.fs.Path(
+            f"{curated_path(entity)}league_id={row['league_id']}/season={row['season']}/"
+        )
+        fs = path.getFileSystem(hadoop_conf)
+        if fs.exists(path):
+            fs.delete(path, True)
+
+
 def write_partitioned(df: DataFrame, entity: str, partition_columns: list[str]) -> None:
     (
         df.repartition(*[col(name) for name in partition_columns])
@@ -154,6 +174,8 @@ def transform_fixtures() -> int:
     row_count = latest.count()
     if row_count == 0:
         raise RuntimeError("La transformación fixtures produjo cero filas.")
+    # Los datos ya están en caché y validados; solo entonces se limpia la temporada.
+    purge_league_seasons(latest, "fixtures")
     write_partitioned(latest, "fixtures", ["league_id", "season", "event_month"])
     latest.unpersist()
     return row_count

@@ -26,7 +26,7 @@ flowchart LR
 ## Flujo técnico
 
 1. EventBridge Scheduler invoca Lambda una vez al día a las 03:10 UTC.
-2. Lambda obtiene la clave desde SSM Parameter Store y realiza tres llamadas `GET` a API-Football: `/fixtures`, `/teams` y `/standings`.
+2. Lambda obtiene la clave (variable de entorno `API_KEY` cifrada con KMS o, si está vacía, SSM Parameter Store) y realiza tres llamadas `GET` a API-Football: `/fixtures`, `/teams` y `/standings`.
 3. Lambda valida tanto el código HTTP como el campo lógico `errors` del API. Primero descarga las tres respuestas y solo después escribe, para evitar una fotografía diaria incompleta.
 4. Cada respuesta se guarda en `raw/` sin modificar, envuelta únicamente con metadatos de ejecución, URL, liga, temporada, fecha y cuota restante.
 5. Lambda actualiza DynamoDB con la versión operacional más reciente de cada fixture y un registro de control de la corrida.
@@ -48,7 +48,7 @@ El disparador es **asíncrono**: EventBridge Scheduler entrega el evento y no ma
 - Frecuencia: 1 corrida/día.
 - Solicitudes: 3 solicitudes/día, frente a 100 solicitudes/día disponibles en el plan gratuito general de API-Sports.
 - Volumen de diseño x1: aproximadamente 2 MB de JSON/día; x3: 6 MB/día.
-- Respuesta esperada: menos de 25 segundos por endpoint; timeout total de Lambda: 120 segundos.
+- Respuesta esperada: menos de 25 segundos por endpoint; timeout total de Lambda: 300 segundos (peor caso con reintentos ≈ 230 s; la función deja de reintentar si no le queda tiempo).
 - Transformación esperada: 5 minutos x1 y 10 minutos x3 con 2 workers G.1X.
 - RPO académico: 24 horas; RTO: 4 horas.
 

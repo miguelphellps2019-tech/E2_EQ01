@@ -1,0 +1,420 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lago de datos EQ01</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical briefing shown to classmates and the instructor
+   IDEA a control-room panel: the pipeline is one route of stations, a token runs it
+   PICTURE full-width route map Scheduler→Lambda→raw→Glue→curated→Athena with branches; clickable, animated
+   COLOUR steel panel, black ink, white cards, alarm red for the live token / active station
+   TYPE Inter Tight 800 display + Inter text
+   LAYOUT laptop: title + 4 readouts across, map full width, detail+log side by side; phone: stacked, map turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#1f2428);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4a535b,#a3adb5);--line:light-dark(#aab4bc,#3a434a);--z1:light-dark(#c7cfd6,#1c2125);--z2:light-dark(#bcc6ce,#222930);--red:#e8251a;--ok:light-dark(#0f7a3d,#4cc27a);--warn:light-dark(#a35b00,#f0a640)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:8px}
+h3{font-size:17px;font-weight:600}
+p{margin:0 0 10px}
+a{color:inherit}
+code,pre{font:13px/1.5 ui-monospace,Consolas,monospace}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--panel)}
+.lead{color:var(--mute);max-width:68ch;font-size:17px}
+.head{display:grid;gap:20px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:end}
+.reads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.read{background:var(--panel);padding:12px 14px}
+.read b{display:block;font:800 clamp(24px,3vw,34px)/1 "Inter Tight",Inter,sans-serif;white-space:nowrap}
+.read span{font-size:13px;color:var(--mute)}
+.mapbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:22px 0 10px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:hover{filter:brightness(1.15)}
+.btn:focus-visible,.tab:focus-visible,.node:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn[disabled]{opacity:.5;cursor:default}
+.fig{position:relative;min-height:330px;background:var(--panel);border:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-family:Inter,sans-serif}
+.node{cursor:pointer}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);padding:16px}
+.card h3{margin-bottom:8px}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0;font-size:14px}
+dt{color:var(--mute)}
+dd{margin:0;overflow-wrap:anywhere}
+.log{height:240px;overflow:auto;background:#0b0d0f;color:#d8e0e6;padding:12px;margin:0;border:1px solid var(--line)}
+.log .t{color:#7f8b94}.log .r{color:#ff6b61}.log .g{color:#6fdc98}
+.tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:2px solid var(--ink);margin-top:14px}
+.tab{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:0;background:transparent;color:var(--mute);cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.pane{background:var(--panel);border:1px solid var(--line);border-top:0;padding:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tree{margin:0;font-size:13px;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap}
+.new{animation:flash 1.2s}
+@keyframes flash{from{background:color-mix(in srgb,var(--red) 30%,transparent)}to{background:transparent}}
+.empty{color:var(--mute);font-size:14px;padding:20px 0}
+.qsel{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.qsel .btn{font-size:14px;min-height:40px}
+.note{font-size:13px;color:var(--mute)}
+.life{display:grid;gap:10px}
+.lrow{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
+.lbar{display:flex;height:26px;background:var(--z1)}
+.lbar i{display:block;height:100%;font:600 12px/26px Inter,sans-serif;color:#fff;padding-left:5px;overflow:hidden;white-space:nowrap;font-style:normal}
+.s0{background:#3d4a55}.s1{background:#6b7f8f}.s2{background:#9fb0bd;color:#0b0d0f!important}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-left:202px}
+.cost{display:grid;gap:8px}
+.crow{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) max-content;gap:12px;align-items:center;font-size:14px}
+.ctrack{position:relative;height:22px}
+.ctrack i{position:absolute;left:0;height:9px;font-style:normal}
+.ctrack .x1{top:1px;background:var(--ink)}
+.ctrack .x3{top:12px;background:var(--red)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin:6px 0 12px}
+.legend i{display:inline-block;width:14px;height:9px;margin-right:6px;vertical-align:middle}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--mute)}
+.errs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.errs li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);padding:10px 14px;font-size:15px}
+.sev{font:700 12px/22px Inter,sans-serif;padding:0 8px;color:#fff;white-space:nowrap;align-self:start}
+.sev.a{background:var(--red)}.sev.m{background:#a35b00}.sev.b{background:#5b6872}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
+.steps li{background:var(--panel);border:1px solid var(--line);padding:14px;counter-increment:s}
+.steps li::before{content:counter(s);display:inline-grid;place-items:center;width:28px;height:28px;background:var(--ink);color:var(--bg);font:800 15px "Inter Tight",sans-serif;margin-bottom:8px}
+.steps pre{background:var(--bg);padding:8px;margin:8px 0 0;overflow-x:auto}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:860px){.head,.split,.two{grid-template-columns:minmax(0,1fr)}.reads{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.reads{grid-template-columns:repeat(2,minmax(0,1fr))}.lrow{grid-template-columns:minmax(0,1fr)}.axis{margin-left:0}.crow{grid-template-columns:minmax(0,96px) minmax(0,1fr) max-content}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){.new{animation:none}}
+</style>
+
+<section class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>Lago de datos deportivos EQ01 en AWS</h1>
+        <p class="lead" style="margin-top:14px">Cada día una Lambda descarga partidos, equipos y tabla de la Premier League desde API-Football, guarda el JSON original en S3, lo convierte a Parquet con Glue y lo deja listo para SQL en Athena. Todo se crea con Terraform.</p>
+      </div>
+      <div class="reads">
+        <div class="read"><b>3</b><span>llamadas al API por día</span></div>
+        <div class="read"><b>42</b><span>recursos Terraform</span></div>
+        <div class="read"><b>$27</b><span>USD al año (x1)</span></div>
+        <div class="read"><b>100 MiB</b><span>tope por consulta</span></div>
+      </div>
+    </div>
+
+    <div class="mapbar">
+      <h2 style="margin:0">Cómo viaja un dato</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="run">Ejecutar pipeline</button>
+        <button class="btn ghost" id="reset">Reiniciar</button>
+      </div>
+    </div>
+    <div class="fig" id="map" aria-label="Mapa del pipeline: EventBridge Scheduler, Lambda, S3 raw, Glue, S3 curated y Athena, con API-Football, DynamoDB, la cola DLQ y athena-results como ramales"></div>
+    <p class="note" style="margin-top:8px">Haz clic en cualquier estación para ver su recurso Terraform. La ejecución usa los datos de ejemplo de la simulación local (4 partidos inventados), no datos oficiales.</p>
+
+    <div class="split">
+      <div class="card" id="detail" aria-live="polite"></div>
+      <pre class="log" id="log" aria-live="polite"></pre>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>La interfaz después de una corrida</h2>
+    <p class="lead">Lo que verías en la consola de AWS. Se llena al ejecutar el pipeline de arriba.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="t-s3" aria-selected="true">S3</button>
+      <button class="tab" role="tab" id="t-ddb" aria-selected="false">DynamoDB</button>
+      <button class="tab" role="tab" id="t-ath" aria-selected="false">Athena</button>
+    </div>
+    <div class="pane" id="pane"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap two">
+    <div>
+      <h2>El costo es Glue, casi todo</h2>
+      <p class="lead">Glue representa el 98 % del costo anual estimado. El resto del lago cuesta menos de un dólar al año.</p>
+      <div class="legend"><span><i style="background:var(--ink)"></i>x1, una liga</span><span><i style="background:var(--red)"></i>x3, tres ligas</span></div>
+      <div class="cost" id="cost"></div>
+      <p class="note" style="margin-top:10px">USD por año, en us-east-1. Fuente: docs/costs.md.</p>
+    </div>
+    <div>
+      <h2>Quién puede hacer qué</h2>
+      <p class="lead">Cuatro roles humanos de mínimo privilegio. Nadie lee la API key.</p>
+      <div class="scroll"><table id="roles"></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Los datos viejos bajan de clase solos</h2>
+    <p class="lead">El ciclo de vida del bucket mueve los objetos a clases más baratas y luego los borra. Los objetos de menos de 128 KiB no se transicionan, porque el cargo mínimo costaría más que el ahorro.</p>
+    <div class="life" id="life"></div>
+    <div class="axis"><span>día 0</span><span>180</span><span>365</span><span>545</span><span>730</span></div>
+    <div class="legend"><span><i class="s0"></i>Standard</span><span><i class="s1"></i>Standard-IA</span><span><i class="s2"></i>Glacier</span></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap two">
+    <div>
+      <h2>Errores encontrados y corregidos</h2>
+      <p class="lead">Revisión del 9 de diciembre de 2026. Detalle en docs/REVISION_ERRORES.md.</p>
+      <ul class="errs" id="errs"></ul>
+    </div>
+    <div>
+      <h2>Ponerlo en marcha</h2>
+      <p class="lead">Desde AWS CloudShell, región us-east-1. La guía completa está en docs/GUIA_DESDE_CERO.md.</p>
+      <ol class="steps">
+        <li><h3>Abrir y preparar</h3><pre>git clone …/E2_EQ01.git
+cd E2_EQ01
+bash scripts/cloudshell_setup.sh
+source ~/.bashrc</pre></li>
+        <li><h3>Desplegar</h3><p class="note">Pide la API key sin mostrarla; escribe yes.</p><pre>./scripts/deploy.sh</pre></li>
+        <li><h3>Ejecutar</h3><p class="note">Invoca la Lambda y espera a que Glue termine.</p><pre>./scripts/trigger_pipeline.sh</pre></li>
+        <li><h3>Consultar</h3><p class="note">Las 3 consultas y sus bytes reales.</p><pre>python3 scripts/run_athena_queries.py
+./scripts/collect_evidence.sh</pre></li>
+        <li><h3>Destruir</h3><p class="note">Para no pagar al terminar.</p><pre>terraform -chdir=infrastructure/terraform destroy</pre></li>
+        <li><h3>Sin AWS</h3><p class="note">Simulación local con moto: 14 pruebas.</p><pre>pip install -r requirements-dev.txt
+pytest -v</pre></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">Equipo EQ01 · Ruta 1 · Premier League (id 39), temporada 2024 · Los resultados de la simulación son de ejemplo; los bytes reales de Athena se miden al desplegar.</div></footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Grid: col = stage, row 0 = above, 1 = main route, 2 = below
+const N = [
+  {id:'sch', c:0, r:1, t:'Scheduler', s:'03:10 UTC', res:'aws_scheduler_schedule.daily_ingestion', cfg:['cron(10 3 * * ? *)','Asíncrono, 3 reintentos, 1 h máx.','Fallo final → SQS DLQ'], iam:'scheduler-role: lambda:InvokeFunction, sqs:SendMessage', file:'compute.tf'},
+  {id:'dlq', c:0, r:2, t:'SQS DLQ', s:'14 días', res:'aws_sqs_queue.scheduler_dlq', cfg:['Guarda eventos que no se entregaron','Cifrado SSE gestionado por SQS'], iam:'Solo el rol del Scheduler escribe', file:'compute.tf'},
+  {id:'lam', c:1, r:1, t:'Lambda', s:'ingest', res:'aws_lambda_function.ingest', cfg:['Python 3.12, arm64, 512 MB','Timeout 300 s, concurrencia 1','Reintentos asíncronos: 0 (los hace el Scheduler)'], iam:'lambda-role: s3:PutObject raw/*, DynamoDB, glue:StartJobRun', file:'compute.tf · src/lambda_ingest/app.py'},
+  {id:'api', c:1, r:0, t:'API-Football', s:'v3', res:'externo · v3.football.api-sports.io', cfg:['GET /fixtures, /teams, /standings','league=39, season=2024','Reintenta 429/5xx con backoff'], iam:'Clave en variable cifrada o SSM SecureString', file:'—'},
+  {id:'ddb', c:1, r:2, t:'DynamoDB', s:'operational', res:'aws_dynamodb_table.operational', cfg:['On-demand, TTL expires_at','FIXTURE#id / LATEST','RUN#id / METADATA, índice gsi1'], iam:'Lambda escribe; el Ingeniero consulta', file:'dynamodb.tf'},
+  {id:'raw', c:2, r:1, t:'S3 raw/', s:'JSON original', res:'aws_s3_bucket.data_lake', cfg:['raw/source=api_sports/entity=…/ingestion_date=…/run_id=….json','Versionado, AES256, sin acceso público','Solo HTTPS (bucket policy)'], iam:'Lambda escribe; Glue lee; el Analista no entra', file:'storage.tf'},
+  {id:'glu', c:3, r:1, t:'Glue Spark', s:'2 × G.1X', res:'aws_glue_job.raw_to_curated', cfg:['Glue 5.0, timeout 20 min','Lee solo la corrida actual','Deduplica y reescribe la temporada'], iam:'glue-role: lee raw/, escribe curated/', file:'compute.tf · src/glue/raw_to_curated.py'},
+  {id:'cur', c:4, r:1, t:'S3 curated/', s:'Parquet', res:'aws_s3_bucket.data_lake (prefijo curated/)', cfg:['Snappy, particiones league_id/season','fixtures además por event_month','Lifecycle: IA a 90 d, Glacier a 365 d'], iam:'Glue escribe; el Analista lee', file:'storage.tf'},
+  {id:'ath', c:5, r:1, t:'Athena', s:'+ Glue Catalog', res:'aws_athena_workgroup.analytics', cfg:['Tablas fixtures, teams, standings','Partition projection, sin crawler','Corte de 100 MiB por consulta'], iam:'Analista: StartQueryExecution en el workgroup', file:'athena.tf · catalog.tf'},
+  {id:'res', c:5, r:2, t:'Resultados', s:'7 días', res:'result_configuration del workgroup', cfg:['CSV de cada consulta','SSE-S3, se borra a los 7 días'], iam:'Analista escribe y lee', file:'athena.tf'}
+];
+const ZONES = [{c0:0,c1:1,t:'Ingesta'},{c0:2,c1:2,t:'Bronce'},{c0:3,c1:3,t:'Transformación'},{c0:4,c1:4,t:'Plata'},{c0:5,c1:5,t:'Consumo'}];
+const ROUTE = ['sch','lam','raw','glu','cur','ath'];
+const BR = [['lam','api','GET'],['lam','ddb','escribe'],['sch','dlq','si falla'],['ath','res','CSV']];
+const byId = Object.fromEntries(N.map(n => [n.id, n]));
+const fig = $('#map');
+let sel = 'lam', active = new Set(), token = null, pos = {};
+
+function layout(){
+  const W = fig.clientWidth, vert = W < 620, want = vert ? 640 : 340;
+  if (fig.clientHeight !== want) fig.style.height = want + 'px';
+  const H = want, cols = vert ? 3 : 6, rows = vert ? 6 : 3, top = vert ? 4 : 22;
+  const cw = W / cols, rh = (H - top) / rows;
+  const nw = Math.min(cw - 16, 170), nh = Math.min(rh - 18, 58);
+  N.forEach(n => { const x = vert ? n.r : n.c, y = vert ? n.c : n.r; pos[n.id] = {x: x*cw + cw/2, y: top + y*rh + rh/2, w: nw, h: nh}; });
+  return {W, H, vert, cw, rh, top};
+}
+function draw(){
+  const L = layout(); let h = '';
+  ZONES.forEach((z, i) => {
+    const fill = i % 2 ? 'var(--z2)' : 'var(--z1)';
+    if (L.vert) { const y = z.c0 * L.rh + L.top - 4, hh = (z.c1 - z.c0 + 1) * L.rh; h += `<rect x="0" y="${y}" width="${L.W}" height="${hh}" fill="${fill}"/><text x="8" y="${y + 15}" font-size="13" font-weight="600" fill="var(--mute)">${z.t}</text>`; }
+    else { const x = z.c0 * L.cw, ww = (z.c1 - z.c0 + 1) * L.cw; h += `<rect x="${x}" y="0" width="${ww}" height="${L.H}" fill="${fill}"/><text x="${x + 8}" y="16" font-size="13" font-weight="600" fill="var(--mute)">${z.t}</text>`; }
+  });
+  BR.forEach(([a, b, lab]) => {
+    const p = pos[a], q = pos[b], on = active.has(b);
+    h += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="${on ? 'var(--red)' : 'var(--mute)'}" stroke-width="2" stroke-dasharray="5 4"/>`;
+    h += `<text x="${(p.x + q.x)/2 + 6}" y="${(p.y + q.y)/2 + (L.vert ? -6 : 4)}" font-size="13" fill="var(--mute)">${lab}</text>`;
+  });
+  h += `<polyline points="${ROUTE.map(id => pos[id].x + ',' + pos[id].y).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linejoin="round"/>`;
+  N.forEach(n => {
+    const p = pos[n.id], on = active.has(n.id), s = sel === n.id;
+    h += `<g class="node" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(n.t)}">
+      <rect x="${p.x - p.w/2}" y="${p.y - p.h/2}" width="${p.w}" height="${p.h}" fill="${on ? 'var(--red)' : 'var(--panel)'}" stroke="${s ? 'var(--red)' : 'var(--ink)'}" stroke-width="${s ? 3 : 1.5}"/>
+      <text x="${p.x}" y="${p.y - 3}" text-anchor="middle" font-size="14" font-weight="600" fill="${on ? '#fff' : 'var(--ink)'}" style="stroke:${on ? 'var(--red)' : 'var(--panel)'}">${esc(n.t)}</text>
+      <text x="${p.x}" y="${p.y + 15}" text-anchor="middle" font-size="13" fill="${on ? '#fff' : 'var(--mute)'}" style="stroke:${on ? 'var(--red)' : 'var(--panel)'}">${esc(n.s)}</text></g>`;
+  });
+  if (token) h += `<circle cx="${token.x}" cy="${token.y}" r="9" fill="var(--red)" stroke="var(--panel)" stroke-width="3"/>`;
+  fig.innerHTML = `<svg viewBox="0 0 ${L.W} ${L.H}" aria-hidden="false">${h}</svg>`;
+}
+const ro = new ResizeObserver(draw); ro.observe(fig);
+fig.addEventListener('click', e => { const g = e.target.closest('.node'); if (g) select(g.dataset.id); });
+fig.addEventListener('keydown', e => { const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(g.dataset.id); } });
+
+function select(id){
+  sel = id; const n = byId[id];
+  $('#detail').innerHTML = `<h3>${esc(n.t)}</h3><dl><dt>Recurso</dt><dd><code>${esc(n.res)}</code></dd><dt>Archivo</dt><dd>${esc(n.file)}</dd><dt>Config.</dt><dd>${n.cfg.map(esc).join('<br>')}</dd><dt>Permisos</dt><dd>${esc(n.iam)}</dd></dl>`;
+  draw();
+}
+
+// ---- sample data from tests/sample_api (simulación local) ----
+const RUN = '20261209-league-39-season-2024';
+const FX = [
+  [1001,'2024-08-16','Manchester United','Liverpool',2,1],
+  [1002,'2024-08-17','Arsenal','Manchester City',1,1],
+  [1003,'2024-09-14','Liverpool','Arsenal',0,2],
+  [1004,'2024-09-15','Manchester City','Manchester United',3,0]
+];
+const state = {raw:false, ddb:false, cur:false, ath:false};
+let tab = 's3';
+
+const LOG = [
+  ['sch','EventBridge Scheduler → invoca Lambda (asíncrono) payload={"source":"eventbridge-scheduler"}'],
+  ['lam',`Inicio de ingesta run_id=${RUN} league=39 season=2024`],
+  ['api','GET /fixtures?league=39&season=2024&timezone=UTC → 200, 4 registros'],
+  ['api','GET /teams?league=39&season=2024 → 200, 4 registros'],
+  ['api','GET /standings?league=39&season=2024 → 200, x-ratelimit-requests-remaining: 97'],
+  ['raw','PUT raw/…/entity=fixtures/…/run_id=' + RUN + '.json (3,057 B)'],
+  ['raw','PUT raw/…/entity=teams/… (1,639 B) · entity=standings/… (2,312 B)', 'raw'],
+  ['ddb','BatchWriteItem 4 × FIXTURE#…/LATEST · PutItem RUN#…/METADATA status=RAW_READY', 'ddb'],
+  ['glu','StartJobRun → jr_ee3142ca… · status=GLUE_STARTED'],
+  ['glu','Glue: leyendo 3 objetos de la corrida actual, aplanando y deduplicando'],
+  ['cur','Escribe Parquet/Snappy: fixtures (event_month=2024-08, 2024-09), teams, standings', 'cur'],
+  ['glu','Curated row counts: {fixtures: 4, teams: 4, standings: 4} · SUCCEEDED'],
+  ['ath','Athena: 01_home_win_rate, 02_goals_by_month, 03_reconcile_standings → SUCCEEDED', 'ath']
+];
+const log = $('#log');
+function logLine(txt, cls){ const t = new Date().toISOString().slice(11,19); log.insertAdjacentHTML('beforeend', `<span class="t">${t}</span> <span class="${cls||''}">${esc(txt)}</span>\n`); log.scrollTop = log.scrollHeight; }
+
+function move(from, to, ms){
+  return new Promise(res => {
+    if (reduce) { token = {...pos[to]}; draw(); return setTimeout(res, 120); }
+    const a = pos[from], b = pos[to], t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0)/ms), e = k < .5 ? 2*k*k : 1 - (-2*k + 2)**2/2;
+      token = {x: a.x + (b.x - a.x)*e, y: a.y + (b.y - a.y)*e}; draw(); k < 1 ? requestAnimationFrame(step) : res(); };
+    requestAnimationFrame(step);
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, reduce ? 60 : ms));
+let running = false;
+async function run(){
+  if (running) return; running = true; $('#run').disabled = true; reset(true);
+  let at = 'sch'; token = {...pos.sch};
+  for (const [id, txt, flag] of LOG) {
+    const onRoute = ROUTE.includes(id);
+    if (onRoute && id !== at) { await move(at, id, 650); at = id; }
+    active.add(id); select(id); logLine(txt, flag ? 'g' : '');
+    if (flag) { state[flag] = true; if (flag === 'raw' || flag === 'cur') setTab('s3'); else if (flag === 'ddb') setTab('ddb'); else setTab('ath'); }
+    await wait(onRoute ? 350 : 700);
+    if (!onRoute) { active.delete(id); draw(); }
+  }
+  logLine('Pipeline terminado. Revisa las pestañas S3, DynamoDB y Athena.', 'g');
+  token = null; draw(); running = false; $('#run').disabled = false;
+}
+function reset(quiet){
+  Object.keys(state).forEach(k => state[k] = false); active.clear(); token = null; log.textContent = '';
+  if (!quiet) logLine('Listo. Pulsa "Ejecutar pipeline" para simular una corrida diaria.');
+  setTab(tab); draw();
+}
+$('#run').addEventListener('click', run);
+$('#reset').addEventListener('click', () => { if (!running) { reset(); select('lam'); } });
+
+// ---- console tabs ----
+function setTab(t){
+  tab = t; ['s3','ddb','ath'].forEach(k => $('#t-' + k).setAttribute('aria-selected', k === t));
+  const p = $('#pane');
+  if (t === 's3') {
+    if (!state.raw) { p.innerHTML = '<p class="empty">El bucket está vacío. Ejecuta el pipeline.</p>'; return; }
+    let tree = `s3://e2-eq01-api-sports-&lt;cuenta&gt;-&lt;sufijo&gt;/\n├─ raw/source=api_sports/\n│  ├─ entity=fixtures/ingestion_date=2026-12-09/run_id=${RUN}.json   3.0 KB\n│  ├─ entity=teams/ingestion_date=2026-12-09/run_id=${RUN}.json      1.6 KB\n│  └─ entity=standings/ingestion_date=2026-12-09/run_id=${RUN}.json  2.3 KB\n`;
+    if (state.cur) tree += `├─ curated/\n│  ├─ fixtures/league_id=39/season=2024/event_month=2024-08/part-00000.snappy.parquet\n│  ├─ fixtures/league_id=39/season=2024/event_month=2024-09/part-00000.snappy.parquet\n│  ├─ teams/league_id=39/season=2024/part-00000.snappy.parquet\n│  └─ standings/league_id=39/season=2024/part-00000.snappy.parquet\n`;
+    if (state.ath) tree += `├─ athena-results/   (3 CSV, se borran a los 7 días)\n`;
+    tree += `└─ glue-assets/raw_to_curated.py`;
+    p.innerHTML = `<pre class="tree new">${tree}</pre>`;
+  } else if (t === 'ddb') {
+    if (!state.ddb) { p.innerHTML = '<p class="empty">La tabla …-operational no tiene ítems todavía.</p>'; return; }
+    const rows = FX.map(f => `<tr><td>FIXTURE#${f[0]}</td><td>LATEST</td><td>${f[1]}</td><td>${esc(f[2])} – ${esc(f[3])}</td><td class="n">${f[4]}–${f[5]}</td><td>FT</td></tr>`).join('');
+    p.innerHTML = `<div class="scroll new"><table><thead><tr><th>pk</th><th>sk</th><th>Fecha</th><th>Partido</th><th class="n">Marcador</th><th>Estado</th></tr></thead><tbody>${rows}<tr><td>RUN#${RUN}</td><td>METADATA</td><td>2026-12-09</td><td>counts: fixtures 4, teams 4, standings 1</td><td class="n">—</td><td>${state.cur ? 'GLUE_STARTED' : 'RAW_READY'}</td></tr></tbody></table></div>`;
+  } else {
+    if (!state.ath) { p.innerHTML = '<p class="empty">Aún no hay tablas con datos. Glue debe terminar antes de consultar.</p>'; return; }
+    p.innerHTML = `<div class="qsel">${Q.map((q, i) => `<button class="btn ghost" data-q="${i}">${esc(q.n)}</button>`).join('')}</div><div id="qout"></div>`;
+    p.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => showQ(+b.dataset.q)));
+    showQ(0);
+  }
+}
+function agg(){
+  const home = {}, months = {}, pts = {};
+  FX.forEach(([, d, h, a, gh, ga]) => {
+    home[h] = home[h] || {m:0, w:0, d:0, l:0}; const r = home[h]; r.m++; gh > ga ? r.w++ : gh === ga ? r.d++ : r.l++;
+    const mo = d.slice(0, 7); months[mo] = months[mo] || {m:0, g:0}; months[mo].m++; months[mo].g += gh + ga;
+    [[h, gh, ga], [a, ga, gh]].forEach(([t, f, c]) => { pts[t] = pts[t] || {p:0, pl:0, gd:0}; pts[t].pl++; pts[t].gd += f - c; pts[t].p += f > c ? 3 : f === c ? 1 : 0; });
+  });
+  return {home, months, pts};
+}
+const A = agg();
+const Q = [
+  {n:'01 Victorias de local', sql:'SELECT home_team_name, COUNT(*) …, home_win_pct FROM fixtures WHERE league_id=39 AND season=2024 AND status_short=\'FT\'',
+   head:['Equipo local','Partidos','G','E','P','% victorias'],
+   rows:() => Object.entries(A.home).sort((x, y) => y[1].w/y[1].m - x[1].w/x[1].m || x[0].localeCompare(y[0])).map(([t, r]) => [t, r.m, r.w, r.d, r.l, (100*r.w/r.m).toFixed(2)])},
+  {n:'02 Goles por mes', sql:'SELECT event_month, COUNT(*) AS matches, SUM(home_goals+away_goals) … FROM fixtures … GROUP BY event_month',
+   head:['Mes','Partidos','Goles','Goles por partido'],
+   rows:() => Object.entries(A.months).sort().map(([m, r]) => [m, r.m, r.g, (r.g/r.m).toFixed(2)])},
+  {n:'03 Conciliar tabla', sql:'WITH team_results AS (…) SELECT s.rank, s.team_name, s.points, c.calculated_points, s.points - c.calculated_points …',
+   head:['#','Equipo','PJ','Puntos oficiales','Calculados','Diferencia'],
+   rows:() => Object.entries(A.pts).sort((x, y) => y[1].p - x[1].p || y[1].gd - x[1].gd).map(([t, r], i) => [i + 1, t, r.pl, r.p, r.p, 0])}
+];
+function showQ(i){
+  const q = Q[i];
+  document.querySelectorAll('[data-q]').forEach(b => { const on = +b.dataset.q === i; b.classList.toggle('ghost', !on); });
+  const body = q.rows().map(r => '<tr>' + r.map((v, j) => `<td${j && typeof v !== 'string' || /^[\d.]+$/.test(v) ? ' class="n"' : ''}>${esc(v)}</td>`).join('') + '</tr>').join('');
+  $('#qout').innerHTML = `<pre class="tree" style="background:var(--bg);padding:8px;margin-bottom:10px">${esc(q.sql)}</pre><div class="scroll"><table><thead><tr>${q.head.map((h, j) => `<th${j ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div><p class="note" style="margin-top:8px">Estado SUCCEEDED · Bytes escaneados: en AWS los registra run_athena_queries.py (mínimo facturable de 10 MB). Datos de ejemplo.</p>`;
+}
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.id.slice(2))));
+
+// ---- costs ----
+const C = [['AWS Glue',26.77,53.53],['S3',0.30,0.70],['CloudWatch Logs',0.10,0.30],['DynamoDB',0.09,0.27],['Athena',0.06,0.17],['Lambda',0.05,0.11]];
+const cmax = 55;
+$('#cost').innerHTML = C.map(([n, a, b]) => `<div class="crow"><span>${n}</span><div class="ctrack"><i class="x1" style="width:max(2px,${a/cmax*100}%)"></i><i class="x3" style="width:max(2px,${b/cmax*100}%)"></i></div><span class="n" style="font-variant-numeric:tabular-nums;white-space:nowrap">${a.toFixed(2)} / ${b.toFixed(2)}</span></div>`).join('')
+  + `<div class="crow" style="border-top:1px solid var(--line);padding-top:8px;font-weight:600"><span>Total</span><span></span><span style="white-space:nowrap">27.36 / 55.08</span></div>`;
+
+// ---- roles ----
+const R = [['Leer raw/',0,1,0,0],['Escribir raw/ y curated/',0,1,0,0],['Leer curated/',2,1,1,0],['Ejecutar Lambda y Glue',0,1,0,0],['Consultar Athena',0,0,1,0],['Revisar IAM, logs y CloudTrail',1,0,0,1],['Leer la API key',0,0,0,0]];
+const mark = v => v === 1 ? '<span class="yes">Sí</span>' : v === 2 ? 'Metadatos' : '<span class="no">No</span>';
+$('#roles').innerHTML = `<thead><tr><th>Acción</th><th>Dueño</th><th>Ingeniero</th><th>Analista</th><th>Auditor</th></tr></thead><tbody>${R.map(([a, ...v]) => `<tr><td>${a}</td>${v.map(x => `<td>${mark(x)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+
+// ---- lifecycle (days, 0–730) ----
+const LF = [
+  ['raw/ ≥ 128 KiB', [[0,30,0],[30,90,1],[90,365,2]], 'se borra día 365'],
+  ['raw/ < 128 KiB', [[0,90,0]], 'se borra día 90'],
+  ['curated/ ≥ 128 KiB', [[0,90,0],[90,365,1],[365,730,2]], 'se borra día 730'],
+  ['curated/ < 128 KiB', [[0,730,0]], 'se borra día 730'],
+  ['athena-results/, glue-temp/', [[0,7,0]], '7 días']
+];
+const lab = ['Standard','IA','Glacier'];
+$('#life').innerHTML = LF.map(([n, segs, end]) => `<div class="lrow"><span>${n} <span class="note">· ${end}</span></span><div class="lbar">${segs.map(([a, b, s]) => `<i class="s${s}" style="width:${(b - a)/730*100}%" title="${lab[s]}: día ${a}–${b}">${b - a > 60 ? lab[s] : ''}</i>`).join('')}</div></div>`).join('');
+
+// ---- errors ----
+const E = [
+  ['a','Alta','El rol Ingeniero podía leer la API key con lambda:GetFunction. Se quitó el permiso.'],
+  ['m','Media','Timeout de Lambda de 120 s frente a un peor caso de unos 230 s. Ahora es de 300 s y los reintentos se cortan si no queda tiempo.'],
+  ['m','Media','Una segunda corrida con Glue activo hacía fallar la Lambda. Ahora queda como GLUE_ALREADY_RUNNING.'],
+  ['m','Media','Reintentos duplicados entre Scheduler y Lambda (hasta 36 llamadas al API). Se pusieron en 0 los de Lambda.'],
+  ['m','Media','Los fallos no se registraban en DynamoDB. Ahora la corrida queda como FAILED, con el error.'],
+  ['m','Media','Los logs de Glue no llegaban a sus log groups. Se activó continuous logging.'],
+  ['b','Baja','Un partido reprogramado a otro mes se contaba dos veces. Se reescribe la temporada completa.'],
+  ['b','Baja','terraform fmt -check fallaba y quedaban delete markers huérfanos en S3. Ambos corregidos.']
+];
+$('#errs').innerHTML = E.map(([c, s, t]) => `<li><span class="sev ${c}">${s}</span><span>${esc(t)}</span></li>`).join('');
+
+select('lam'); reset();
+}
+</script>

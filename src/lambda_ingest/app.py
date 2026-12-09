@@ -144,7 +144,11 @@ def _validated_run_id(value: Any) -> str:
     return run_id
 
 
-def _get_json(endpoint: str, api_key: str) -> tuple[dict[str, Any], dict[str, str], str]:
+def _get_json(
+    endpoint: str, api_key: str, deadline: float | None = None
+) -> tuple[dict[str, Any], dict[str, str], str]:
+    """GET con reintentos. ``deadline`` (time.monotonic) evita que los reintentos
+    excedan el timeout de Lambda: si no queda tiempo para otro intento, falla ya."""
     query = urllib.parse.urlencode(_request_parameters(endpoint))
     url = f"{API_BASE_URL}/{endpoint}?{query}"
     request = urllib.request.Request(
@@ -189,6 +193,10 @@ def _get_json(endpoint: str, api_key: str) -> tuple[dict[str, Any], dict[str, st
             delay = 2 ** (attempt - 1)
 
         delay += random.uniform(0, 0.5)
+        if deadline is not None and time.monotonic() + delay + HTTP_TIMEOUT_SECONDS > deadline:
+            raise ApiSportsError(
+                f"Sin tiempo restante en Lambda para reintentar {endpoint}: {last_error}"
+            )
         LOGGER.warning(
             "Reintentando endpoint=%s intento=%s/%s en %.2fs",
             endpoint,
@@ -323,25 +331,90 @@ def _write_operational_view(
     return len(fixture_items)
 
 
-def _start_glue(run_id: str, ingestion_date: str) -> str:
-    response = glue.start_job_run(
-        JobName=GLUE_JOB_NAME,
-        Arguments={
-            "--INGESTION_RUN_ID": run_id,
-            "--INGESTION_DATE": ingestion_date,
-        },
-    )
-    job_run_id = response["JobRunId"]
+def _running_glue_job_run_id() -> str | None:
+    """Devuelve el JobRunId que está en curso (si existe)."""
+
+    response = glue.get_job_runs(JobName=GLUE_JOB_NAME, MaxResults=10)
+    for job_run in response.get("JobRuns", []):
+        if job_run.get("JobRunState") in {"STARTING", "RUNNING", "WAITING", "STOPPING"}:
+            return job_run["Id"]
+    return None
+
+
+def _start_glue(run_id: str, ingestion_date: str) -> tuple[str | None, str]:
+    """Inicia Glue. Si ya hay una corrida activa (max_concurrent_runs = 1), no
+    falla: un reintento del Scheduler o una segunda invocación manual del mismo
+    día reutilizan el job en curso en lugar de dejar la Lambda en error."""
+
+    try:
+        response = glue.start_job_run(
+            JobName=GLUE_JOB_NAME,
+            Arguments={
+                "--INGESTION_RUN_ID": run_id,
+                "--INGESTION_DATE": ingestion_date,
+            },
+        )
+        job_run_id: str | None = response["JobRunId"]
+        status = "GLUE_STARTED"
+    except glue.exceptions.ConcurrentRunsExceededException:
+        job_run_id = _running_glue_job_run_id()
+        status = "GLUE_ALREADY_RUNNING"
+        LOGGER.warning(
+            "Glue ya tiene una corrida activa (%s); no se inicia otra para run_id=%s",
+            job_run_id,
+            run_id,
+        )
+
+    update_expression = "SET #s = :status"
+    values: dict[str, Any] = {":status": status}
+    if job_run_id:
+        update_expression += ", glue_job_run_id = :job_run_id"
+        values[":job_run_id"] = job_run_id
     table.update_item(
         Key={"pk": f"RUN#{run_id}", "sk": "METADATA"},
-        UpdateExpression="SET #s = :status, glue_job_run_id = :job_run_id",
+        UpdateExpression=update_expression,
         ExpressionAttributeNames={"#s": "status"},
-        ExpressionAttributeValues={
-            ":status": "GLUE_STARTED",
-            ":job_run_id": job_run_id,
-        },
+        ExpressionAttributeValues=values,
     )
-    return job_run_id
+    return job_run_id, status
+
+
+def _mark_run_failed(run_id: str, now: datetime, error: BaseException) -> None:
+    """Deja rastro del fallo en DynamoDB sin ocultar la excepción original."""
+
+    try:
+        table.update_item(
+            Key={"pk": f"RUN#{run_id}", "sk": "METADATA"},
+            UpdateExpression=(
+                "SET #s = :status, error_message = :error, failed_at = :failed_at, "
+                "gsi1pk = if_not_exists(gsi1pk, :gsi1pk), "
+                "gsi1sk = if_not_exists(gsi1sk, :gsi1sk), "
+                "entity_type = if_not_exists(entity_type, :entity_type), "
+                "expires_at = if_not_exists(expires_at, :expires_at)"
+            ),
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":status": "FAILED",
+                ":error": f"{type(error).__name__}: {error}"[:1000],
+                ":failed_at": _utc_now().isoformat(),
+                ":gsi1pk": "INGESTION_RUNS",
+                ":gsi1sk": now.isoformat(),
+                ":entity_type": "ingestion_run",
+                ":expires_at": int((now + timedelta(days=RUN_TTL_DAYS)).timestamp()),
+            },
+        )
+    except Exception:  # noqa: BLE001 - nunca enmascarar el error original
+        LOGGER.exception("No se pudo registrar FAILED para run_id=%s", run_id)
+
+
+def _deadline(context: Any) -> float | None:
+    """Momento (time.monotonic) límite para llamadas HTTP: deja 20 s de margen
+    para escribir en S3/DynamoDB e iniciar Glue antes del timeout de Lambda."""
+
+    remaining = getattr(context, "get_remaining_time_in_millis", None)
+    if not callable(remaining):
+        return None
+    return time.monotonic() + remaining() / 1000 - 20
 
 
 def lambda_handler(event: Mapping[str, Any] | None, context: Any) -> dict[str, Any]:
@@ -365,29 +438,35 @@ def lambda_handler(event: Mapping[str, Any] | None, context: Any) -> dict[str, A
         ENDPOINTS,
     )
 
-    api_key = _api_key()
-    fetched: dict[str, tuple[dict[str, Any], dict[str, str], str]] = {}
-    # Fetch every endpoint before writing, so a source failure does not leave a
-    # partially completed daily snapshot.
-    for endpoint in ENDPOINTS:
-        fetched[endpoint] = _get_json(endpoint, api_key)
+    try:
+        if "fixtures" not in ENDPOINTS:
+            raise RuntimeError("ENDPOINTS debe incluir 'fixtures' para poblar DynamoDB.")
 
-    raw_objects: dict[str, str] = {}
-    raw_bytes: dict[str, int] = {}
-    counts: dict[str, int] = {}
-    for endpoint, (payload, headers, request_url) in fetched.items():
-        key, size = _write_raw(endpoint, payload, headers, request_url, run_id, now)
-        raw_objects[endpoint] = f"s3://{BUCKET_NAME}/{key}"
-        raw_bytes[endpoint] = size
-        counts[endpoint] = int(payload.get("results", len(payload.get("response", []))))
+        api_key = _api_key()
+        deadline = _deadline(context)
+        fetched: dict[str, tuple[dict[str, Any], dict[str, str], str]] = {}
+        # Fetch every endpoint before writing, so a source failure does not leave a
+        # partially completed daily snapshot.
+        for endpoint in ENDPOINTS:
+            fetched[endpoint] = _get_json(endpoint, api_key, deadline)
 
-    if "fixtures" not in fetched:
-        raise RuntimeError("ENDPOINTS debe incluir 'fixtures' para poblar DynamoDB.")
+        raw_objects: dict[str, str] = {}
+        raw_bytes: dict[str, int] = {}
+        counts: dict[str, int] = {}
+        for endpoint, (payload, headers, request_url) in fetched.items():
+            key, size = _write_raw(endpoint, payload, headers, request_url, run_id, now)
+            raw_objects[endpoint] = f"s3://{BUCKET_NAME}/{key}"
+            raw_bytes[endpoint] = size
+            counts[endpoint] = int(payload.get("results", len(payload.get("response", []))))
 
-    ddb_fixture_count = _write_operational_view(
-        fetched["fixtures"][0], run_id, now, counts, raw_objects
-    )
-    glue_job_run_id = _start_glue(run_id, now.strftime("%Y-%m-%d"))
+        ddb_fixture_count = _write_operational_view(
+            fetched["fixtures"][0], run_id, now, counts, raw_objects
+        )
+        glue_job_run_id, glue_status = _start_glue(run_id, now.strftime("%Y-%m-%d"))
+    except Exception as exc:
+        LOGGER.exception("Ingesta fallida run_id=%s", run_id)
+        _mark_run_failed(run_id, now, exc)
+        raise
 
     response = {
         "run_id": run_id,
@@ -400,6 +479,7 @@ def lambda_handler(event: Mapping[str, Any] | None, context: Any) -> dict[str, A
         "dynamodb_fixture_items": ddb_fixture_count,
         "glue_job_name": GLUE_JOB_NAME,
         "glue_job_run_id": glue_job_run_id,
+        "glue_status": glue_status,
     }
     LOGGER.info("Ingesta iniciada correctamente: %s", json.dumps(response, default=str))
     return response

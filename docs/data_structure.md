@@ -49,7 +49,7 @@ DynamoDB sirve la vista de acceso por llave y el control operacional; S3/Athena 
 
 - Bloqueo total de acceso público y denegación de HTTP sin TLS.
 - Cifrado SSE-S3 en reposo; DynamoDB usa cifrado administrado por AWS.
-- La clave API vive en SSM `SecureString`; Lambda solo puede leer ese parámetro.
+- La clave API vive en SSM `SecureString` o, si una SCP lo impide, en la variable de entorno `API_KEY` cifrada de Lambda. Ningún rol humano tiene `lambda:GetFunction`, que expondría esa variable.
 - El analista puede leer `curated/`, pero IAM le impide leer `raw/` o escribir datos del lago.
 - No se ingieren datos personales; logos y URLs se conservan solo como identificadores descriptivos del proveedor.
 

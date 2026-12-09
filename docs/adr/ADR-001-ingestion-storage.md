@@ -10,7 +10,7 @@ Se requieren fotografías reproducibles de tres endpoints de API-Football sin ex
 
 ## Decisión
 
-Usar EventBridge Scheduler una vez al día para invocar Lambda de forma asíncrona. Lambda hace tres `GET` síncronos, guarda la respuesta original en S3 `raw/`, actualiza el último fixture y el control de corridas en DynamoDB y lanza Glue. La clave se lee desde SSM Parameter Store `SecureString`.
+Usar EventBridge Scheduler una vez al día para invocar Lambda de forma asíncrona. Lambda hace tres `GET` síncronos, guarda la respuesta original en S3 `raw/`, actualiza el último fixture y el control de corridas en DynamoDB y lanza Glue. La clave se obtiene de una de dos formas: (a) variable de entorno `API_KEY` de Lambda, cifrada con KMS, cuando se pasa `TF_VAR_api_key` (la opción usada en la cuenta del curso, porque una SCP bloquea `ssm:PutParameter`); o (b) SSM Parameter Store `SecureString` si `API_KEY` está vacía.
 
 S3 es el sistema de registro analítico; DynamoDB solo es una vista operacional por llave. La región es `us-east-1`, sin replicación interregional en la primera versión.
 
@@ -28,7 +28,7 @@ S3 es el sistema de registro analítico; DynamoDB solo es una vista operacional 
 
 - **Costo:** el cómputo de una tarea mínima durante cinco minutos diarios sería menor a unos pocos dólares/año, pero aumentaría si se agrega VPC privada, imágenes, registro y especialmente NAT Gateway.
 - **Riesgo:** mayor operación, tiempo de arranque, repositorio de imágenes y superficie de configuración para una extracción de pocos MB.
-- **Motivo de descarte:** Lambda cabe holgadamente en 120 segundos y no necesita dependencias nativas.
+- **Motivo de descarte:** Lambda cabe holgadamente en 300 segundos y no necesita dependencias nativas.
 
 ### Alternativa C: guardar todo el historial solo en DynamoDB
 

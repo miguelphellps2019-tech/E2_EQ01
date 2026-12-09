@@ -46,8 +46,9 @@ data "aws_iam_policy_document" "lambda_ingest" {
   }
 
   statement {
-    sid       = "StartGlueJob"
-    actions   = ["glue:StartJobRun"]
+    sid = "StartGlueJob"
+    # GetJobRuns: si ya hay una corrida activa, la Lambda reporta su JobRunId.
+    actions   = ["glue:StartJobRun", "glue:GetJobRuns"]
     resources = ["arn:${data.aws_partition.current.partition}:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:job/${local.glue_job_name}"]
   }
 

@@ -20,27 +20,29 @@ resource "aws_lambda_function" "ingest" {
   filename         = data.archive_file.lambda_ingest.output_path
   source_code_hash = data.archive_file.lambda_ingest.output_base64sha256
 
-  memory_size                    = 512
-  timeout                        = 120
+  memory_size = 512
+  # Peor caso: 3 endpoints x 3 intentos x 25 s + backoff ~ 230 s. Además, el
+  # código corta los reintentos cuando no queda tiempo (get_remaining_time_in_millis).
+  timeout                        = 300
   reserved_concurrent_executions = 1
 
   environment {
     variables = {
-      API_KEY               = var.api_key
-      API_BASE_URL          = "https://v3.football.api-sports.io"
+      API_KEY                = var.api_key
+      API_BASE_URL           = "https://v3.football.api-sports.io"
       API_KEY_PARAMETER_NAME = var.api_key_parameter_name
-      BUCKET_NAME           = aws_s3_bucket.data_lake.id
-      RAW_PREFIX            = "raw"
-      DDB_TABLE_NAME        = aws_dynamodb_table.operational.name
-      GLUE_JOB_NAME         = local.glue_job_name
-      LEAGUE_ID             = tostring(var.league_id)
-      SEASON                = tostring(var.season)
-      ENDPOINTS             = "fixtures,teams,standings"
-      FIXTURE_TTL_DAYS      = "400"
-      RUN_TTL_DAYS          = "30"
-      HTTP_TIMEOUT_SECONDS  = "25"
-      HTTP_MAX_ATTEMPTS     = "3"
-      LOG_LEVEL             = "INFO"
+      BUCKET_NAME            = aws_s3_bucket.data_lake.id
+      RAW_PREFIX             = "raw"
+      DDB_TABLE_NAME         = aws_dynamodb_table.operational.name
+      GLUE_JOB_NAME          = local.glue_job_name
+      LEAGUE_ID              = tostring(var.league_id)
+      SEASON                 = tostring(var.season)
+      ENDPOINTS              = "fixtures,teams,standings"
+      FIXTURE_TTL_DAYS       = "400"
+      RUN_TTL_DAYS           = "30"
+      HTTP_TIMEOUT_SECONDS   = "25"
+      HTTP_MAX_ATTEMPTS      = "3"
+      LOG_LEVEL              = "INFO"
     }
   }
 
@@ -48,6 +50,15 @@ resource "aws_lambda_function" "ingest" {
     aws_cloudwatch_log_group.lambda_ingest,
     aws_iam_role_policy.lambda_ingest
   ]
+}
+
+# EventBridge Scheduler ya reintenta 3 veces y envía a la DLQ. Sin esta
+# configuración, Lambda añadiría sus propios 2 reintentos asíncronos por cada
+# entrega (hasta 12 ejecuciones y 36 llamadas al API por un solo fallo).
+resource "aws_lambda_function_event_invoke_config" "ingest" {
+  function_name                = aws_lambda_function.ingest.function_name
+  maximum_retry_attempts       = 0
+  maximum_event_age_in_seconds = 3600
 }
 
 resource "aws_cloudwatch_log_group" "glue_error" {
@@ -78,17 +89,20 @@ resource "aws_glue_job" "raw_to_curated" {
   }
 
   default_arguments = {
-    "--job-language"                         = "python"
-    "--enable-metrics"                       = "true"
-    "--enable-glue-datacatalog"              = "true"
-    "--custom-logGroup-prefix"               = "/aws-glue/jobs/${local.resource_prefix}"
-    "--custom-logStream-prefix"              = local.resource_prefix
-    "--TempDir"                              = "s3://${aws_s3_bucket.data_lake.id}/glue-temp/"
-    "--BUCKET"                               = aws_s3_bucket.data_lake.id
-    "--RAW_PREFIX"                           = "raw"
-    "--CURATED_PREFIX"                       = "curated"
-    "--INGESTION_RUN_ID"                     = "manual-or-scheduled"
-    "--INGESTION_DATE"                           = "1970-01-01"
+    "--job-language"            = "python"
+    "--enable-metrics"          = "true"
+    "--enable-glue-datacatalog" = "true"
+    # Los prefijos personalizados de logs solo se aplican con logging continuo;
+    # sin esta bandera, los log groups glue_error/glue_output quedarían vacíos.
+    "--enable-continuous-cloudwatch-log" = "true"
+    "--custom-logGroup-prefix"           = "/aws-glue/jobs/${local.resource_prefix}"
+    "--custom-logStream-prefix"          = local.resource_prefix
+    "--TempDir"                          = "s3://${aws_s3_bucket.data_lake.id}/glue-temp/"
+    "--BUCKET"                           = aws_s3_bucket.data_lake.id
+    "--RAW_PREFIX"                       = "raw"
+    "--CURATED_PREFIX"                   = "curated"
+    "--INGESTION_RUN_ID"                 = "manual-or-scheduled"
+    "--INGESTION_DATE"                   = "1970-01-01"
   }
 
   execution_property {

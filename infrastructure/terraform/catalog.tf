@@ -100,8 +100,8 @@ resource "aws_glue_catalog_table" "fixtures" {
   table_type    = "EXTERNAL_TABLE"
 
   parameters = {
-    EXTERNAL                                = "TRUE"
-    classification                          = "parquet"
+    EXTERNAL                               = "TRUE"
+    classification                         = "parquet"
     "parquet.compression"                  = "SNAPPY"
     "projection.enabled"                   = "true"
     "projection.league_id.type"            = "integer"
@@ -158,8 +158,8 @@ resource "aws_glue_catalog_table" "teams" {
   table_type    = "EXTERNAL_TABLE"
 
   parameters = {
-    EXTERNAL                      = "TRUE"
-    classification                = "parquet"
+    EXTERNAL                     = "TRUE"
+    classification               = "parquet"
     "parquet.compression"        = "SNAPPY"
     "projection.enabled"         = "true"
     "projection.league_id.type"  = "integer"
@@ -206,8 +206,8 @@ resource "aws_glue_catalog_table" "standings" {
   table_type    = "EXTERNAL_TABLE"
 
   parameters = {
-    EXTERNAL                      = "TRUE"
-    classification                = "parquet"
+    EXTERNAL                     = "TRUE"
+    classification               = "parquet"
     "parquet.compression"        = "SNAPPY"
     "projection.enabled"         = "true"
     "projection.league_id.type"  = "integer"

@@ -44,8 +44,10 @@ if metadata.get("FunctionError") or "errorMessage" in payload:
         "y CloudWatch Logs."
     )
 for required_key in ("glue_job_name", "glue_job_run_id"):
-    if required_key not in payload:
+    if not payload.get(required_key):
         raise SystemExit(f"La respuesta Lambda no contiene {required_key!r}.")
+if payload.get("glue_status") == "GLUE_ALREADY_RUNNING":
+    print("Aviso: Glue ya estaba en ejecución; se espera esa corrida en lugar de iniciar otra.")
 PY
 
 JOB_NAME="$(python3 - "${RESPONSE_FILE}" <<'PY'
