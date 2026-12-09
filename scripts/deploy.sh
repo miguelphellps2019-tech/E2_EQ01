@@ -4,6 +4,13 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TF_DIR="${REPO_ROOT}/infrastructure/terraform"
 
+# En CloudShell el home tiene 1 GB y el proveedor AWS ocupa ~700 MB descomprimido.
+# Los proveedores se guardan en /tmp (más espacio, se borra al cerrar sesión;
+# basta con volver a correr init). El estado terraform.tfstate sigue en el repo.
+if [[ -z "${TF_DATA_DIR:-}" && "${AWS_EXECUTION_ENV:-}" == "CloudShell" ]]; then
+  export TF_DATA_DIR="/tmp/terraform-data/$(basename "${REPO_ROOT}")"
+fi
+
 for command_name in aws terraform; do
   if ! command -v "${command_name}" >/dev/null 2>&1; then
     echo "Error: falta el comando ${command_name}." >&2

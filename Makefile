@@ -23,4 +23,4 @@ evidence:
 	./scripts/collect_evidence.sh
 
 destroy:
-	terraform -chdir=$(TF_DIR) destroy
+	./scripts/destroy.sh

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import subprocess
 import sys
 import time
@@ -38,8 +39,12 @@ def parse_args() -> argparse.Namespace:
 
 def terraform_outputs(terraform_dir: Path) -> dict[str, Any]:
     command = ["terraform", f"-chdir={terraform_dir}", "output", "-json"]
+    env = dict(os.environ)
+    if not env.get("TF_DATA_DIR") and env.get("AWS_EXECUTION_ENV") == "CloudShell":
+        # Igual que deploy.sh: en CloudShell los datos de Terraform viven en /tmp.
+        env["TF_DATA_DIR"] = f"/tmp/terraform-data/{terraform_dir.resolve().parents[1].name}"
     try:
-        raw = subprocess.check_output(command, text=True)
+        raw = subprocess.check_output(command, text=True, env=env)
     except FileNotFoundError as exc:
         raise RuntimeError("Terraform no está instalado y faltan argumentos explícitos.") from exc
     except subprocess.CalledProcessError as exc:

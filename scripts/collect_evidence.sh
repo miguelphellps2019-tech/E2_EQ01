@@ -3,6 +3,11 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TF_DIR="${REPO_ROOT}/infrastructure/terraform"
+
+# Igual que deploy.sh: en CloudShell los datos de Terraform viven en /tmp.
+if [[ -z "${TF_DATA_DIR:-}" && "${AWS_EXECUTION_ENV:-}" == "CloudShell" ]]; then
+  export TF_DATA_DIR="/tmp/terraform-data/$(basename "${REPO_ROOT}")"
+fi
 OUT_DIR="${REPO_ROOT}/evidencias/generated"
 mkdir -p "${OUT_DIR}"
 

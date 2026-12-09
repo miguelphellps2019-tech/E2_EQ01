@@ -30,8 +30,10 @@ cat evidencias/athena-query-metrics.md evidencias/01_team_game_log-results.csv
 Al terminar, borra todo:
 
 ```bash
-terraform -chdir=infrastructure/terraform destroy
+./scripts/destroy.sh
 ```
+
+> CloudShell tiene solo 1 GB en el home. `deploy.sh` y `destroy.sh` guardan los proveedores de Terraform en `/tmp`; si ves `no space left on device`, libera espacio con `rm -rf ~/.cache/pip` y borra carpetas `.terraform` viejas.
 
 ## Notas
 
