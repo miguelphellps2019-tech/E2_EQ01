@@ -34,7 +34,12 @@ else
 fi
 
 echo "== Dependencias Python locales (boto3, pytest)"
-python3 -m pip install --user -q -r "${REPO_ROOT}/requirements-dev.txt"
+# CloudShell puede ejecutarse dentro de un virtualenv, donde --user no está permitido.
+if python3 -c 'import sys; sys.exit(0 if sys.prefix != sys.base_prefix else 1)'; then
+  python3 -m pip install -q -r "${REPO_ROOT}/requirements-dev.txt"
+else
+  python3 -m pip install --user -q -r "${REPO_ROOT}/requirements-dev.txt"
+fi
 
 echo "== Identidad AWS"
 aws sts get-caller-identity --output table
