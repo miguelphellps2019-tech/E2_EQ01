@@ -1,4 +1,4 @@
-aws_region             = "us-east-1"
+aws_region             = "us-east-2"
 project_name           = "e2-eq01-nfl"
 team_code              = "EQ01"
 league_id              = 1

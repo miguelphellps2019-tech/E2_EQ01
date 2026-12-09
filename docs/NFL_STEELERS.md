@@ -13,6 +13,8 @@ Esta rama adapta el lago de datos de API-Football (soccer) a **API-Sports Americ
 | Consultas | Victorias de local, goles por mes, conciliación de puntos | **01** bitácora de partidos de los Steelers · **02** puntos por mes de la liga frente a los Steelers · **03** tabla oficial frente al récord G-P-E calculado |
 | Nombre de recursos | `e2-eq01-api-sports-*` | `e2-eq01-nfl-*` (puede convivir con la versión de soccer) |
 
+**Región:** `us-east-2`. La cuenta del curso tiene una SCP que niega S3, DynamoDB, Glue y SQS en `us-east-1`.
+
 Variables nuevas en `terraform.tfvars`: `season` (2026), `season_fallback_years` (3), `focus_team` ("Pittsburgh Steelers") y `api_base_url`.
 
 ## Probarlo en AWS CloudShell
