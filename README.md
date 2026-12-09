@@ -1,5 +1,7 @@
 # E2_EQ01 · Lago de datos deportivos en AWS (Ruta 1)
 
+> **Rama `feat/nfl-steelers`:** variante para la NFL (Pittsburgh Steelers, temporada 2026). Véase [docs/NFL_STEELERS.md](docs/NFL_STEELERS.md). El resto de este README describe la versión original de soccer.
+
 Proyecto técnico para ingerir datos de **API-Football / API-Sports**, conservar el JSON original en Amazon S3, transformarlo con AWS Glue a Parquet particionado, exponerlo mediante Glue Data Catalog/Athena y mantener una vista operacional en DynamoDB.
 
 > Equipo: **EQ01**.

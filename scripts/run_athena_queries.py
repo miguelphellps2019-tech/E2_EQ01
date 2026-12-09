@@ -31,6 +31,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--workgroup")
     parser.add_argument("--league-id", type=int)
     parser.add_argument("--season", type=int)
+    parser.add_argument("--team")
     parser.add_argument("--poll-seconds", type=float, default=2.0)
     return parser.parse_args()
 
@@ -47,14 +48,28 @@ def terraform_outputs(terraform_dir: Path) -> dict[str, Any]:
     return {name: item["value"] for name, item in values.items()}
 
 
-def render_sql(path: Path, database: str, league_id: int, season: int) -> str:
+def render_sql(
+    path: Path, database: str, league_id: int, season: int, team: str = "Pittsburgh Steelers"
+) -> str:
     sql = path.read_text(encoding="utf-8")
     return (
         sql.replace("{{DATABASE}}", database)
         .replace("{{LEAGUE_ID}}", str(league_id))
         .replace("{{NEXT_SEASON}}", str(season + 1))
         .replace("{{SEASON}}", str(season))
+        .replace("{{TEAM}}", team.replace("'", "''"))
     )
+
+
+def season_from_last_run(evidence_dir: Path) -> int | None:
+    """Temporada que realmente usó la Lambda (puede ser anterior a la pedida
+    si el plan de API-Sports no incluye la temporada en curso)."""
+
+    response_file = evidence_dir / "lambda-manual-response.json"
+    try:
+        return int(json.loads(response_file.read_text(encoding="utf-8"))["season"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def wait_for_query(client: Any, execution_id: str, poll_seconds: float) -> dict[str, Any]:
@@ -97,7 +112,7 @@ def estimated_cost_usd(scanned_bytes: int) -> float:
 def main() -> int:
     args = parse_args()
     values: dict[str, Any] = {}
-    required = [args.region, args.database, args.workgroup, args.league_id, args.season]
+    required = [args.region, args.database, args.workgroup, args.league_id, args.team]
     if any(value is None for value in required):
         values = terraform_outputs(args.terraform_dir)
 
@@ -105,7 +120,8 @@ def main() -> int:
     database = args.database or values["glue_database_name"]
     workgroup = args.workgroup or values["athena_workgroup_name"]
     league_id = args.league_id or int(values["league_id"])
-    season = args.season or int(values["season"])
+    season = args.season or season_from_last_run(args.evidence_dir) or int(values["season"])
+    team = args.team or values.get("focus_team", "Pittsburgh Steelers")
 
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     query_paths = sorted(args.query_dir.glob("*.sql"))
@@ -116,7 +132,7 @@ def main() -> int:
     records: list[dict[str, Any]] = []
 
     for query_path in query_paths:
-        sql = render_sql(query_path, database, league_id, season)
+        sql = render_sql(query_path, database, league_id, season, team)
         started = client.start_query_execution(
             QueryString=sql,
             QueryExecutionContext={"Database": database},
@@ -161,7 +177,7 @@ def main() -> int:
         handle.write("# Evidencia de consultas Athena\n\n")
         handle.write(f"Generado: `{timestamp}`  \n")
         handle.write(f"Región: `{region}` · Base: `{database}` · Workgroup: `{workgroup}`  \n")
-        handle.write(f"Liga: `{league_id}` · Temporada: `{season}`\n\n")
+        handle.write(f"Liga: `{league_id}` · Temporada: `{season}` · Equipo: `{team}`\n\n")
         handle.write("| Consulta | Estado | Bytes escaneados | MiB | Tiempo total (ms) | Costo estimado USD* | Execution ID |\n")
         handle.write("|---|---:|---:|---:|---:|---:|---|\n")
         for record in records:

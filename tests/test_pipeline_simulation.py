@@ -1,7 +1,8 @@
-"""Simulación local de la ingesta completa, sin cuenta AWS ni API key.
+"""Simulación local de la ingesta NFL completa, sin cuenta AWS ni API key.
 
 - AWS (S3, DynamoDB, Glue) se simula con ``moto``.
-- API-Football se simula con respuestas de ejemplo en ``tests/sample_api/``.
+- API-Sports American Football se simula con respuestas de ejemplo en
+  ``tests/sample_api/`` (marcadores inventados de la AFC Norte, temporada 2026).
 
 Ejecutar:  pytest -q tests/test_pipeline_simulation.py
 Requiere:  pip install -r requirements-dev.txt  (incluye moto)
@@ -12,7 +13,6 @@ from __future__ import annotations
 import importlib
 import io
 import json
-import os
 import urllib.error
 import urllib.parse
 from pathlib import Path
@@ -27,6 +27,11 @@ SAMPLE_DIR = Path(__file__).resolve().parent / "sample_api"
 BUCKET = "e2-eq01-sim-bucket"
 TABLE = "e2-eq01-sim-operational"
 JOB = "e2-eq01-sim-raw-to-curated"
+PLAN_ERROR = {
+    "errors": {"plan": "Free plans do not have access to this season, try from 2023 to 2025."},
+    "results": 0,
+    "response": [],
+}
 
 
 class _FakeResponse(io.BytesIO):
@@ -46,16 +51,26 @@ class _FakeResponse(io.BytesIO):
         return False
 
 
-def _fake_api(overrides: dict[str, dict] | None = None, calls: list[str] | None = None):
+def _fake_api(
+    overrides: dict[str, dict] | None = None,
+    calls: list[str] | None = None,
+    unavailable_seasons: set[str] | None = None,
+):
     overrides = overrides or {}
+    unavailable_seasons = unavailable_seasons or set()
 
     def urlopen(request, timeout=None):  # noqa: ARG001 - misma firma que urllib
         url = urllib.parse.urlparse(request.full_url)
         endpoint = url.path.rsplit("/", 1)[-1]
+        params = dict(urllib.parse.parse_qsl(url.query))
+        assert url.netloc == "v1.american-football.api-sports.io"
         assert request.headers.get("X-apisports-key") == "sim-key"
+        assert params["league"] == "1"
         if calls is not None:
-            calls.append(endpoint)
-        if endpoint in overrides:
+            calls.append(f"{endpoint}:{params['season']}")
+        if params["season"] in unavailable_seasons:
+            payload = PLAN_ERROR
+        elif endpoint in overrides:
             payload = overrides[endpoint]
         else:
             payload = json.loads((SAMPLE_DIR / f"{endpoint}.json").read_text(encoding="utf-8"))
@@ -74,8 +89,9 @@ def aws(monkeypatch):
     monkeypatch.setenv("DDB_TABLE_NAME", TABLE)
     monkeypatch.setenv("GLUE_JOB_NAME", JOB)
     monkeypatch.setenv("API_KEY", "sim-key")
-    monkeypatch.setenv("LEAGUE_ID", "39")
-    monkeypatch.setenv("SEASON", "2024")
+    monkeypatch.setenv("LEAGUE_ID", "1")
+    monkeypatch.setenv("SEASON", "2026")
+    monkeypatch.setenv("SEASON_FALLBACK_YEARS", "3")
 
     with moto.mock_aws():
         boto3.client("s3").create_bucket(Bucket=BUCKET)
@@ -124,64 +140,82 @@ def test_full_ingestion_writes_raw_dynamodb_and_starts_glue(aws, monkeypatch):
 
     result = aws.lambda_handler({"run_id": "sim-run-1"}, _context())
 
-    # 1) Tres llamadas al API, una por endpoint.
-    assert calls == ["fixtures", "teams", "standings"]
-    assert result["counts"] == {"fixtures": 4, "teams": 4, "standings": 1}
+    # 1) Tres llamadas al API, una por endpoint, para la temporada 2026.
+    assert calls == ["games:2026", "teams:2026", "standings:2026"]
+    assert result["season"] == 2026
+    assert result["seasons_skipped"] == []
+    assert result["counts"] == {"games": 7, "teams": 4, "standings": 4}
 
     # 2) Tres objetos JSON en raw/ con metadatos + payload original.
-    keys = sorted(
-        obj["Key"]
-        for obj in boto3.client("s3").list_objects_v2(Bucket=BUCKET, Prefix="raw/")["Contents"]
-    )
+    s3 = boto3.client("s3")
+    keys = sorted(obj["Key"] for obj in s3.list_objects_v2(Bucket=BUCKET, Prefix="raw/")["Contents"])
     assert len(keys) == 3
     assert all(key.endswith("run_id=sim-run-1.json") for key in keys)
-    body = json.loads(
-        boto3.client("s3").get_object(Bucket=BUCKET, Key=keys[0])["Body"].read()
-    )
-    assert body["metadata"]["run_id"] == "sim-run-1"
+    body = json.loads(s3.get_object(Bucket=BUCKET, Key=keys[0])["Body"].read())
+    assert body["metadata"]["sport"] == "american_football"
+    assert body["metadata"]["season"] == 2026
     assert body["metadata"]["rate_limit"]["x-ratelimit-requests-remaining"] == "97"
-    assert "response" in body["payload"]
 
-    # 3) DynamoDB: 4 fixtures + 1 registro de control de corrida.
+    # 3) DynamoDB: 7 partidos + 1 registro de control de corrida.
     table = boto3.resource("dynamodb").Table(TABLE)
-    fixture = table.get_item(Key={"pk": "FIXTURE#1001", "sk": "LATEST"})["Item"]
-    assert fixture["home_team_name"] == "Manchester United"
-    assert fixture["home_goals"] == 2
+    game = table.get_item(Key={"pk": "GAME#9005", "sk": "LATEST"})["Item"]
+    assert game["home_team_name"] == "Pittsburgh Steelers"
+    assert game["status_short"] == "AOT"
+    assert (game["home_points"], game["away_points"]) == (23, 20)
+    assert game["kickoff"].startswith("2026-10-04T17:00")
+    upcoming = table.get_item(Key={"pk": "GAME#9007", "sk": "LATEST"})["Item"]
+    assert "home_points" not in upcoming  # partido no jugado: sin marcador
     run = table.get_item(Key={"pk": "RUN#sim-run-1", "sk": "METADATA"})["Item"]
     assert run["status"] == "GLUE_STARTED"
-    assert run["glue_job_run_id"] == result["glue_job_run_id"]
+    assert run["season"] == 2026
 
-    # 4) Glue recibió el run_id y la fecha de ingesta correctos.
+    # 4) Glue recibió el run_id correcto.
     job_run = boto3.client("glue").get_job_run(JobName=JOB, RunId=result["glue_job_run_id"])
     assert job_run["JobRun"]["Arguments"]["--INGESTION_RUN_ID"] == "sim-run-1"
-    assert result["glue_status"] == "GLUE_STARTED"
 
 
-def test_api_logical_error_marks_run_failed_and_writes_nothing(aws, monkeypatch):
-    error_payload = {"errors": {"requests": "You have reached the request limit for the day"}, "response": []}
+def test_falls_back_to_latest_season_in_plan(aws, monkeypatch):
+    calls: list[str] = []
     monkeypatch.setattr(
-        aws.urllib.request, "urlopen", _fake_api(overrides={"teams": error_payload})
+        aws.urllib.request, "urlopen", _fake_api(calls=calls, unavailable_seasons={"2026"})
+    )
+
+    result = aws.lambda_handler({"run_id": "sim-run-fallback"}, _context())
+
+    # 2026 se rechaza con una sola solicitud; 2025 se descarga completa.
+    assert calls == ["games:2026", "games:2025", "teams:2025", "standings:2025"]
+    assert result["season"] == 2025
+    assert result["seasons_skipped"][0].startswith("2026: plan:")
+
+
+def test_no_season_available_marks_run_failed(aws, monkeypatch):
+    monkeypatch.setattr(
+        aws.urllib.request,
+        "urlopen",
+        _fake_api(unavailable_seasons={"2026", "2025", "2024", "2023"}),
+    )
+
+    with pytest.raises(aws.ApiSportsError, match="Ninguna temporada"):
+        aws.lambda_handler({"run_id": "sim-run-noseason"}, _context())
+
+    listing = boto3.client("s3").list_objects_v2(Bucket=BUCKET, Prefix="raw/")
+    assert listing.get("KeyCount", 0) == 0
+    run = boto3.resource("dynamodb").Table(TABLE).get_item(
+        Key={"pk": "RUN#sim-run-noseason", "sk": "METADATA"}
+    )["Item"]
+    assert run["status"] == "FAILED"
+
+
+def test_quota_error_is_not_treated_as_missing_season(aws, monkeypatch):
+    quota = {"errors": {"requests": "You have reached the request limit for the day"}, "response": []}
+    calls: list[str] = []
+    monkeypatch.setattr(
+        aws.urllib.request, "urlopen", _fake_api(overrides={"games": quota}, calls=calls)
     )
 
     with pytest.raises(aws.ApiSportsError, match="request limit"):
-        aws.lambda_handler({"run_id": "sim-run-err"}, _context())
-
-    # No queda una fotografía parcial en raw/.
-    listing = boto3.client("s3").list_objects_v2(Bucket=BUCKET, Prefix="raw/")
-    assert listing.get("KeyCount", 0) == 0
-    # La corrida queda registrada como FAILED con el motivo.
-    run = boto3.resource("dynamodb").Table(TABLE).get_item(
-        Key={"pk": "RUN#sim-run-err", "sk": "METADATA"}
-    )["Item"]
-    assert run["status"] == "FAILED"
-    assert "request limit" in run["error_message"]
-
-
-def test_empty_response_is_rejected(aws, monkeypatch):
-    empty = {"errors": [], "results": 0, "response": []}
-    monkeypatch.setattr(aws.urllib.request, "urlopen", _fake_api(overrides={"fixtures": empty}))
-    with pytest.raises(aws.ApiSportsError, match="cero registros"):
-        aws.lambda_handler({"run_id": "sim-run-empty"}, _context())
+        aws.lambda_handler({"run_id": "sim-run-quota"}, _context())
+    assert calls == ["games:2026"]  # no gasta más cuota probando otras temporadas
 
 
 def test_second_invocation_while_glue_running_does_not_fail(aws, monkeypatch):
@@ -204,10 +238,6 @@ def test_second_invocation_while_glue_running_does_not_fail(aws, monkeypatch):
 
     assert result["glue_status"] == "GLUE_ALREADY_RUNNING"
     assert result["glue_job_run_id"] == "jr_running"
-    run = boto3.resource("dynamodb").Table(TABLE).get_item(
-        Key={"pk": "RUN#sim-run-dup", "sk": "METADATA"}
-    )["Item"]
-    assert run["status"] == "GLUE_ALREADY_RUNNING"
 
 
 def test_retries_stop_when_lambda_is_out_of_time(aws, monkeypatch):

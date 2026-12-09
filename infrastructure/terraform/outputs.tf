@@ -67,3 +67,7 @@ output "glue_error_log_group_name" {
 output "glue_output_log_group_name" {
   value = aws_cloudwatch_log_group.glue_output.name
 }
+
+output "focus_team" {
+  value = var.focus_team
+}

@@ -7,7 +7,7 @@ variable "aws_region" {
 variable "project_name" {
   description = "Lowercase project slug used in AWS resource names."
   type        = string
-  default     = "e2-eq01-api-sports"
+  default     = "e2-eq01-nfl"
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9-]*$", var.project_name)) && length(var.project_name) <= 36
@@ -27,9 +27,9 @@ variable "team_code" {
 }
 
 variable "league_id" {
-  description = "API-Football league ID. 39 is the English Premier League."
+  description = "API-Sports American Football league ID. 1 is the NFL."
   type        = number
-  default     = 39
+  default     = 1
 
   validation {
     condition     = var.league_id > 0 && floor(var.league_id) == var.league_id
@@ -38,9 +38,9 @@ variable "league_id" {
 }
 
 variable "season" {
-  description = "API-Football season. 2024 is used because it is available to the 2026 free plan; paid plans can use current seasons."
+  description = "NFL season to ingest (season N runs Sep N to Feb N+1). Athena named queries use this value. If the API plan does not include it, Lambda falls back to earlier seasons (see season_fallback_years)."
   type        = number
-  default     = 2024
+  default     = 2026
 
   validation {
     condition     = var.season >= 2010 && var.season <= 2034 && floor(var.season) == var.season
@@ -99,4 +99,27 @@ variable "extra_tags" {
   description = "Additional tags applied to supported resources."
   type        = map(string)
   default     = {}
+}
+
+variable "season_fallback_years" {
+  description = "How many earlier seasons Lambda may try when the API plan does not include var.season (each rejected season costs one API request)."
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.season_fallback_years >= 0 && var.season_fallback_years <= 5
+    error_message = "season_fallback_years must be between 0 and 5."
+  }
+}
+
+variable "focus_team" {
+  description = "Exact team name (as returned by API-Sports) that the Athena queries focus on."
+  type        = string
+  default     = "Pittsburgh Steelers"
+}
+
+variable "api_base_url" {
+  description = "API-Sports base URL for the sport being ingested."
+  type        = string
+  default     = "https://v1.american-football.api-sports.io"
 }

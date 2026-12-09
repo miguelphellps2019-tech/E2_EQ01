@@ -1,4 +1,4 @@
-"""AWS Glue Spark job: API-Sports raw JSON -> curated Parquet.
+"""AWS Glue Spark job: API-Sports American Football (NFL) raw JSON -> curated Parquet.
 
 Input layout
 ------------
@@ -6,14 +6,15 @@ s3://<bucket>/raw/source=api_sports/entity=<entity>/ingestion_date=YYYY-MM-DD/ru
 
 Output layout
 -------------
-fixtures:  curated/fixtures/league_id=<id>/season=<yyyy>/event_month=<yyyy-MM>/
+games:     curated/games/league_id=<id>/season=<yyyy>/event_month=<yyyy-MM>/
 teams:     curated/teams/league_id=<id>/season=<yyyy>/
 standings: curated/standings/league_id=<id>/season=<yyyy>/
 
-Each API endpoint is a complete league-season snapshot. The job reads only the
-three objects from the current ingestion run, deduplicates business keys, and
-overwrites the affected Hive-style partitions. Historical raw remains available
-for audit and explicit reprocessing without increasing the routine scan.
+Cada endpoint es una fotografía completa de liga y temporada. El job lee solo
+los tres objetos de la corrida actual, deduplica por llave de negocio y
+reescribe la temporada. El esquema se infiere y cada campo se lee con ``opt``:
+si API-Sports omite o renombra un campo, la columna queda NULL en vez de
+romper el job, y el JSON original sigue en raw/ para reprocesar.
 """
 
 from __future__ import annotations
@@ -24,15 +25,20 @@ from awsglue.context import GlueContext
 from awsglue.job import Job
 from awsglue.utils import getResolvedOptions
 from pyspark.context import SparkContext
-from pyspark.sql import DataFrame
+from pyspark.sql import Column, DataFrame
 from pyspark.sql.functions import (
+    coalesce,
     col,
+    concat_ws,
     date_format,
     explode_outer,
     input_file_name,
+    lit,
     row_number,
+    timestamp_seconds,
     to_timestamp,
 )
+from pyspark.sql.types import ArrayType, DataType, StringType, StructType
 from pyspark.sql.window import Window
 
 ARGS = getResolvedOptions(
@@ -86,6 +92,35 @@ def read_entity(entity: str) -> DataFrame:
     )
 
 
+def field_type(schema: StructType, path: str) -> DataType | None:
+    """Tipo del campo anidado ``a.b.c`` o None si no existe en el JSON."""
+
+    current: DataType = schema
+    for part in path.split("."):
+        if isinstance(current, ArrayType):
+            current = current.elementType
+        if not isinstance(current, StructType) or part not in current.fieldNames():
+            return None
+        current = current[part].dataType
+    return current
+
+
+def opt(df: DataFrame, path: str, dtype: str = "string") -> Column:
+    """col(path).cast(dtype) si el campo existe; si no, NULL del tipo pedido."""
+
+    if field_type(df.schema, path) is None:
+        return lit(None).cast(dtype)
+    parts = path.split(".")
+    column = col(parts[0])
+    for part in parts[1:]:
+        column = column.getField(part)
+    return column.cast(dtype)
+
+
+def first_of(df: DataFrame, paths: list[str], dtype: str = "string") -> Column:
+    return coalesce(*[opt(df, path, dtype) for path in paths])
+
+
 def latest_by(df: DataFrame, business_keys: list[str]) -> DataFrame:
     window = Window.partitionBy(*business_keys).orderBy(col("ingested_at").desc())
     return df.withColumn("_row_number", row_number().over(window)).filter(
@@ -123,67 +158,20 @@ def write_partitioned(df: DataFrame, entity: str, partition_columns: list[str]) 
     )
 
 
-def transform_fixtures() -> int:
-    raw = read_entity("fixtures")
-    exploded = raw.select(
-        col("metadata.run_id").alias("run_id"),
-        to_timestamp(col("metadata.ingested_at")).alias("ingested_at"),
-        col("_source_file").alias("source_file"),
-        explode_outer(col("payload.response")).alias("r"),
-    )
-
-    fixtures = exploded.select(
-        col("r.fixture.id").cast("bigint").alias("fixture_id"),
-        col("r.league.id").cast("int").alias("league_id"),
-        col("r.league.name").cast("string").alias("league_name"),
-        col("r.league.country").cast("string").alias("league_country"),
-        col("r.league.season").cast("int").alias("season"),
-        col("r.league.round").cast("string").alias("round_name"),
-        to_timestamp(col("r.fixture.date")).alias("fixture_timestamp"),
-        date_format(to_timestamp(col("r.fixture.date")), "yyyy-MM").alias("event_month"),
-        col("r.fixture.timezone").cast("string").alias("timezone"),
-        col("r.fixture.referee").cast("string").alias("referee"),
-        col("r.fixture.venue.id").cast("bigint").alias("venue_id"),
-        col("r.fixture.venue.name").cast("string").alias("venue_name"),
-        col("r.fixture.venue.city").cast("string").alias("venue_city"),
-        col("r.fixture.status.long").cast("string").alias("status_long"),
-        col("r.fixture.status.short").cast("string").alias("status_short"),
-        col("r.fixture.status.elapsed").cast("int").alias("elapsed_minutes"),
-        col("r.teams.home.id").cast("bigint").alias("home_team_id"),
-        col("r.teams.home.name").cast("string").alias("home_team_name"),
-        col("r.teams.home.winner").cast("boolean").alias("home_winner"),
-        col("r.teams.away.id").cast("bigint").alias("away_team_id"),
-        col("r.teams.away.name").cast("string").alias("away_team_name"),
-        col("r.teams.away.winner").cast("boolean").alias("away_winner"),
-        col("r.goals.home").cast("int").alias("home_goals"),
-        col("r.goals.away").cast("int").alias("away_goals"),
-        col("r.score.halftime.home").cast("int").alias("halftime_home"),
-        col("r.score.halftime.away").cast("int").alias("halftime_away"),
-        col("r.score.fulltime.home").cast("int").alias("fulltime_home"),
-        col("r.score.fulltime.away").cast("int").alias("fulltime_away"),
-        col("r.score.extratime.home").cast("int").alias("extratime_home"),
-        col("r.score.extratime.away").cast("int").alias("extratime_away"),
-        col("r.score.penalty.home").cast("int").alias("penalty_home"),
-        col("r.score.penalty.away").cast("int").alias("penalty_away"),
-        col("run_id"),
-        col("ingested_at"),
-        col("source_file"),
-    ).filter(col("fixture_id").isNotNull())
-
-    latest = latest_by(fixtures, ["fixture_id"]).cache()
+def finish(df: DataFrame, entity: str, keys: list[str], partitions: list[str]) -> int:
+    latest = latest_by(df, keys).cache()
     row_count = latest.count()
     if row_count == 0:
-        raise RuntimeError("La transformación fixtures produjo cero filas.")
-    # Los datos ya están en caché y validados; solo entonces se limpia la temporada.
-    purge_league_seasons(latest, "fixtures")
-    write_partitioned(latest, "fixtures", ["league_id", "season", "event_month"])
+        raise RuntimeError(f"La transformación {entity} produjo cero filas.")
+    purge_league_seasons(latest, entity)
+    write_partitioned(latest, entity, partitions)
     latest.unpersist()
     return row_count
 
 
-def transform_teams() -> int:
-    raw = read_entity("teams")
-    exploded = raw.select(
+def exploded(entity: str) -> DataFrame:
+    raw = read_entity(entity)
+    return raw.select(
         col("metadata.run_id").alias("run_id"),
         to_timestamp(col("metadata.ingested_at")).alias("ingested_at"),
         col("metadata.league_id").cast("int").alias("league_id"),
@@ -192,21 +180,73 @@ def transform_teams() -> int:
         explode_outer(col("payload.response")).alias("r"),
     )
 
-    teams = exploded.select(
-        col("r.team.id").cast("bigint").alias("team_id"),
-        col("r.team.name").cast("string").alias("team_name"),
-        col("r.team.code").cast("string").alias("team_code"),
-        col("r.team.country").cast("string").alias("country"),
-        col("r.team.founded").cast("int").alias("founded_year"),
-        col("r.team.national").cast("boolean").alias("is_national"),
-        col("r.team.logo").cast("string").alias("logo_url"),
-        col("r.venue.id").cast("bigint").alias("venue_id"),
-        col("r.venue.name").cast("string").alias("venue_name"),
-        col("r.venue.address").cast("string").alias("venue_address"),
-        col("r.venue.city").cast("string").alias("venue_city"),
-        col("r.venue.capacity").cast("int").alias("venue_capacity"),
-        col("r.venue.surface").cast("string").alias("venue_surface"),
-        col("r.venue.image").cast("string").alias("venue_image_url"),
+
+def kickoff_column(df: DataFrame) -> Column:
+    """game.date como {timestamp, date, time} o como texto ISO."""
+
+    candidates = []
+    if field_type(df.schema, "r.game.date.timestamp") is not None:
+        candidates.append(timestamp_seconds(opt(df, "r.game.date.timestamp", "bigint")))
+    if field_type(df.schema, "r.game.date.date") is not None:
+        candidates.append(
+            to_timestamp(
+                concat_ws(" ", opt(df, "r.game.date.date"), coalesce(opt(df, "r.game.date.time"), lit("00:00"))),
+                "yyyy-MM-dd HH:mm",
+            )
+        )
+    if isinstance(field_type(df.schema, "r.game.date"), StringType):
+        candidates.append(to_timestamp(col("r.game.date")))
+    return coalesce(*candidates) if candidates else lit(None).cast("timestamp")
+
+
+def transform_games() -> int:
+    df = exploded("games")
+    kickoff = kickoff_column(df)
+    score_columns = []
+    for side in ("home", "away"):
+        for part in ("quarter_1", "quarter_2", "quarter_3", "quarter_4", "overtime", "total"):
+            name = f"{side}_{'points' if part == 'total' else part.replace('quarter_', 'q')}"
+            score_columns.append(opt(df, f"r.scores.{side}.{part}", "int").alias(name))
+
+    games = df.select(
+        opt(df, "r.game.id", "bigint").alias("game_id"),
+        opt(df, "r.game.stage").alias("stage"),
+        opt(df, "r.game.week").alias("week"),
+        kickoff.alias("kickoff"),
+        date_format(kickoff, "yyyy-MM").alias("event_month"),
+        opt(df, "r.game.venue.name").alias("venue_name"),
+        opt(df, "r.game.venue.city").alias("venue_city"),
+        opt(df, "r.game.status.short").alias("status_short"),
+        opt(df, "r.game.status.long").alias("status_long"),
+        opt(df, "r.league.name").alias("league_name"),
+        opt(df, "r.teams.home.id", "bigint").alias("home_team_id"),
+        opt(df, "r.teams.home.name").alias("home_team_name"),
+        opt(df, "r.teams.away.id", "bigint").alias("away_team_id"),
+        opt(df, "r.teams.away.name").alias("away_team_name"),
+        *score_columns,
+        col("league_id"),
+        col("season"),
+        col("run_id"),
+        col("ingested_at"),
+        col("source_file"),
+    ).filter(col("game_id").isNotNull() & col("event_month").isNotNull())
+
+    return finish(games, "games", ["game_id"], ["league_id", "season", "event_month"])
+
+
+def transform_teams() -> int:
+    df = exploded("teams")
+    # /teams puede devolver objetos planos {id, name, ...} o {team: {...}}.
+    teams = df.select(
+        first_of(df, ["r.id", "r.team.id"], "bigint").alias("team_id"),
+        first_of(df, ["r.name", "r.team.name"]).alias("team_name"),
+        first_of(df, ["r.code", "r.team.code"]).alias("team_code"),
+        first_of(df, ["r.city", "r.team.city"]).alias("city"),
+        first_of(df, ["r.coach", "r.team.coach"]).alias("coach"),
+        first_of(df, ["r.owner", "r.team.owner"]).alias("owner"),
+        first_of(df, ["r.stadium", "r.team.stadium"]).alias("stadium"),
+        first_of(df, ["r.established", "r.team.established"], "int").alias("established_year"),
+        first_of(df, ["r.logo", "r.team.logo"]).alias("logo_url"),
         col("league_id"),
         col("season"),
         col("run_id"),
@@ -214,65 +254,28 @@ def transform_teams() -> int:
         col("source_file"),
     ).filter(col("team_id").isNotNull())
 
-    latest = latest_by(teams, ["league_id", "season", "team_id"]).cache()
-    row_count = latest.count()
-    if row_count == 0:
-        raise RuntimeError("La transformación teams produjo cero filas.")
-    write_partitioned(latest, "teams", ["league_id", "season"])
-    latest.unpersist()
-    return row_count
+    return finish(teams, "teams", ["league_id", "season", "team_id"], ["league_id", "season"])
 
 
 def transform_standings() -> int:
-    raw = read_entity("standings")
-    leagues = raw.select(
-        col("metadata.run_id").alias("run_id"),
-        to_timestamp(col("metadata.ingested_at")).alias("ingested_at"),
-        col("_source_file").alias("source_file"),
-        explode_outer(col("payload.response")).alias("r"),
-    )
-    groups = leagues.select(
-        col("run_id"),
-        col("ingested_at"),
-        col("source_file"),
-        col("r.league.id").cast("int").alias("league_id"),
-        col("r.league.name").cast("string").alias("league_name"),
-        col("r.league.country").cast("string").alias("league_country"),
-        col("r.league.season").cast("int").alias("season"),
-        explode_outer(col("r.league.standings")).alias("standing_group"),
-    )
-    rows = groups.select(
-        "*", explode_outer(col("standing_group")).alias("s")
-    ).drop("standing_group")
-
-    standings = rows.select(
-        col("s.rank").cast("int").alias("rank"),
-        col("s.team.id").cast("bigint").alias("team_id"),
-        col("s.team.name").cast("string").alias("team_name"),
-        col("s.team.logo").cast("string").alias("team_logo_url"),
-        col("s.points").cast("int").alias("points"),
-        col("s.goalsDiff").cast("int").alias("goal_difference"),
-        col("s.group").cast("string").alias("group_name"),
-        col("s.form").cast("string").alias("recent_form"),
-        col("s.status").cast("string").alias("standing_status"),
-        col("s.description").cast("string").alias("description"),
-        col("s.all.played").cast("int").alias("all_played"),
-        col("s.all.win").cast("int").alias("all_wins"),
-        col("s.all.draw").cast("int").alias("all_draws"),
-        col("s.all.lose").cast("int").alias("all_losses"),
-        col("s.all.goals").getField("for").cast("int").alias("all_goals_for"),
-        col("s.all.goals").getField("against").cast("int").alias("all_goals_against"),
-        col("s.home.played").cast("int").alias("home_played"),
-        col("s.home.win").cast("int").alias("home_wins"),
-        col("s.home.draw").cast("int").alias("home_draws"),
-        col("s.home.lose").cast("int").alias("home_losses"),
-        col("s.away.played").cast("int").alias("away_played"),
-        col("s.away.win").cast("int").alias("away_wins"),
-        col("s.away.draw").cast("int").alias("away_draws"),
-        col("s.away.lose").cast("int").alias("away_losses"),
-        to_timestamp(col("s.update")).alias("standing_updated_at"),
-        col("league_name"),
-        col("league_country"),
+    df = exploded("standings")
+    standings = df.select(
+        opt(df, "r.position", "int").alias("position"),
+        opt(df, "r.team.id", "bigint").alias("team_id"),
+        opt(df, "r.team.name").alias("team_name"),
+        opt(df, "r.conference").alias("conference"),
+        opt(df, "r.division").alias("division"),
+        opt(df, "r.won", "int").alias("won"),
+        opt(df, "r.lost", "int").alias("lost"),
+        opt(df, "r.ties", "int").alias("ties"),
+        opt(df, "r.points.for", "int").alias("points_for"),
+        opt(df, "r.points.against", "int").alias("points_against"),
+        opt(df, "r.points.difference", "int").alias("points_difference"),
+        opt(df, "r.records.home").alias("record_home"),
+        opt(df, "r.records.road").alias("record_road"),
+        opt(df, "r.records.conference").alias("record_conference"),
+        opt(df, "r.records.division").alias("record_division"),
+        opt(df, "r.streak").alias("streak"),
         col("league_id"),
         col("season"),
         col("run_id"),
@@ -280,24 +283,11 @@ def transform_standings() -> int:
         col("source_file"),
     ).filter(col("team_id").isNotNull())
 
-    # Some cups have null group names. A stable placeholder keeps the business
-    # key deterministic without changing the user-facing description.
-    keyed = standings.withColumn(
-        "_group_key", col("group_name")
-    ).fillna({"_group_key": "UNGROUPED"})
-    latest = latest_by(keyed, ["league_id", "season", "_group_key", "team_id"]).drop(
-        "_group_key"
-    ).cache()
-    row_count = latest.count()
-    if row_count == 0:
-        raise RuntimeError("La transformación standings produjo cero filas.")
-    write_partitioned(latest, "standings", ["league_id", "season"])
-    latest.unpersist()
-    return row_count
+    return finish(standings, "standings", ["league_id", "season", "team_id"], ["league_id", "season"])
 
 
 counts = {
-    "fixtures": transform_fixtures(),
+    "games": transform_games(),
     "teams": transform_teams(),
     "standings": transform_standings(),
 }

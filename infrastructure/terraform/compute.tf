@@ -11,7 +11,7 @@ resource "aws_cloudwatch_log_group" "lambda_ingest" {
 
 resource "aws_lambda_function" "ingest" {
   function_name = local.lambda_name
-  description   = "Daily API-Sports ingestion into S3 raw, DynamoDB, and AWS Glue"
+  description   = "Daily API-Sports NFL ingestion into S3 raw, DynamoDB, and AWS Glue"
   role          = aws_iam_role.lambda_ingest.arn
   handler       = "app.lambda_handler"
   runtime       = "python3.12"
@@ -29,7 +29,7 @@ resource "aws_lambda_function" "ingest" {
   environment {
     variables = {
       API_KEY                = var.api_key
-      API_BASE_URL           = "https://v3.football.api-sports.io"
+      API_BASE_URL           = var.api_base_url
       API_KEY_PARAMETER_NAME = var.api_key_parameter_name
       BUCKET_NAME            = aws_s3_bucket.data_lake.id
       RAW_PREFIX             = "raw"
@@ -37,8 +37,9 @@ resource "aws_lambda_function" "ingest" {
       GLUE_JOB_NAME          = local.glue_job_name
       LEAGUE_ID              = tostring(var.league_id)
       SEASON                 = tostring(var.season)
-      ENDPOINTS              = "fixtures,teams,standings"
-      FIXTURE_TTL_DAYS       = "400"
+      SEASON_FALLBACK_YEARS  = tostring(var.season_fallback_years)
+      ENDPOINTS              = "games,teams,standings"
+      GAME_TTL_DAYS          = "400"
       RUN_TTL_DAYS           = "30"
       HTTP_TIMEOUT_SECONDS   = "25"
       HTTP_MAX_ATTEMPTS      = "3"
@@ -73,7 +74,7 @@ resource "aws_cloudwatch_log_group" "glue_output" {
 
 resource "aws_glue_job" "raw_to_curated" {
   name              = local.glue_job_name
-  description       = "Convert API-Sports raw JSON snapshots to partitioned Parquet curated tables"
+  description       = "Convert API-Sports NFL raw JSON snapshots to partitioned Parquet curated tables"
   role_arn          = aws_iam_role.glue.arn
   glue_version      = "5.0"
   worker_type       = "G.1X"

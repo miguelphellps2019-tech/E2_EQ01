@@ -1,94 +1,74 @@
 {
  "get": "teams",
  "parameters": {
-  "league": "39",
-  "season": "2024"
+  "league": "1",
+  "season": "2026"
  },
  "errors": [],
  "results": 4,
- "paging": {
-  "current": 1,
-  "total": 1
- },
  "response": [
   {
-   "team": {
-    "id": 33,
-    "name": "Manchester United",
-    "code": "MUN",
-    "country": "England",
-    "founded": 1900,
-    "national": false,
-    "logo": "https://media.api-sports.io/football/teams/33.png"
-   },
-   "venue": {
-    "id": 330,
-    "name": "Old Trafford",
-    "address": "-",
-    "city": "Manchester",
-    "capacity": 76212,
-    "surface": "grass",
-    "image": ""
+   "id": 22,
+   "name": "Pittsburgh Steelers",
+   "code": "PIT",
+   "city": "Pittsburgh",
+   "coach": "Coach (ejemplo)",
+   "owner": "Owner (ejemplo)",
+   "stadium": "Acrisure Stadium",
+   "established": 1933,
+   "logo": "",
+   "country": {
+    "name": "USA",
+    "code": "US",
+    "flag": ""
    }
   },
   {
-   "team": {
-    "id": 40,
-    "name": "Liverpool",
-    "code": "LIV",
-    "country": "England",
-    "founded": 1900,
-    "national": false,
-    "logo": "https://media.api-sports.io/football/teams/40.png"
-   },
-   "venue": {
-    "id": 400,
-    "name": "Anfield",
-    "address": "-",
-    "city": "Liverpool",
-    "capacity": 61276,
-    "surface": "grass",
-    "image": ""
+   "id": 5,
+   "name": "Baltimore Ravens",
+   "code": "BAL",
+   "city": "Baltimore",
+   "coach": "Coach (ejemplo)",
+   "owner": "Owner (ejemplo)",
+   "stadium": "M&T Bank Stadium",
+   "established": 1933,
+   "logo": "",
+   "country": {
+    "name": "USA",
+    "code": "US",
+    "flag": ""
    }
   },
   {
-   "team": {
-    "id": 42,
-    "name": "Arsenal",
-    "code": "ARS",
-    "country": "England",
-    "founded": 1900,
-    "national": false,
-    "logo": "https://media.api-sports.io/football/teams/42.png"
-   },
-   "venue": {
-    "id": 420,
-    "name": "Emirates Stadium",
-    "address": "-",
-    "city": "London",
-    "capacity": 60383,
-    "surface": "grass",
-    "image": ""
+   "id": 10,
+   "name": "Cincinnati Bengals",
+   "code": "CIN",
+   "city": "Cincinnati",
+   "coach": "Coach (ejemplo)",
+   "owner": "Owner (ejemplo)",
+   "stadium": "Paycor Stadium",
+   "established": 1933,
+   "logo": "",
+   "country": {
+    "name": "USA",
+    "code": "US",
+    "flag": ""
    }
   },
   {
-   "team": {
-    "id": 50,
-    "name": "Manchester City",
-    "code": "MAC",
-    "country": "England",
-    "founded": 1900,
-    "national": false,
-    "logo": "https://media.api-sports.io/football/teams/50.png"
-   },
-   "venue": {
-    "id": 500,
-    "name": "Etihad Stadium",
-    "address": "-",
-    "city": "Manchester",
-    "capacity": 55097,
-    "surface": "grass",
-    "image": ""
+   "id": 9,
+   "name": "Cleveland Browns",
+   "code": "CLE",
+   "city": "Cleveland",
+   "coach": "Coach (ejemplo)",
+   "owner": "Owner (ejemplo)",
+   "stadium": "Huntington Bank Field",
+   "established": 1933,
+   "logo": "",
+   "country": {
+    "name": "USA",
+    "code": "US",
+    "flag": ""
    }
   }
  ]

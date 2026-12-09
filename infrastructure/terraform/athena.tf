@@ -24,69 +24,25 @@ resource "aws_athena_workgroup" "analytics" {
 }
 
 locals {
-  query_01 = replace(
-    replace(
-      replace(
-        replace(file("${path.module}/../../athena/queries/01_home_win_rate.sql"), "{{DATABASE}}", aws_glue_catalog_database.analytics.name),
-        "{{LEAGUE_ID}}",
-        tostring(var.league_id)
-      ),
-      "{{NEXT_SEASON}}",
-      tostring(var.season + 1)
-    ),
-    "{{SEASON}}",
-    tostring(var.season)
-  )
-
-  query_02 = replace(
-    replace(
-      replace(
-        replace(file("${path.module}/../../athena/queries/02_goals_by_month.sql"), "{{DATABASE}}", aws_glue_catalog_database.analytics.name),
-        "{{LEAGUE_ID}}",
-        tostring(var.league_id)
-      ),
-      "{{NEXT_SEASON}}",
-      tostring(var.season + 1)
-    ),
-    "{{SEASON}}",
-    tostring(var.season)
-  )
-
-  query_03 = replace(
-    replace(
-      replace(
-        replace(file("${path.module}/../../athena/queries/03_reconcile_standings.sql"), "{{DATABASE}}", aws_glue_catalog_database.analytics.name),
-        "{{LEAGUE_ID}}",
-        tostring(var.league_id)
-      ),
-      "{{NEXT_SEASON}}",
-      tostring(var.season + 1)
-    ),
-    "{{SEASON}}",
-    tostring(var.season)
-  )
+  named_queries = {
+    "01-team-game-log"       = { file = "01_team_game_log.sql", description = "Game log of the focus team (${var.focus_team})" }
+    "02-points-by-month"     = { file = "02_points_by_month.sql", description = "League vs focus-team points by month" }
+    "03-reconcile-standings" = { file = "03_reconcile_standings.sql", description = "Official standings vs W-L-T calculated from games" }
+  }
 }
 
-resource "aws_athena_named_query" "home_win_rate" {
-  name        = "01-home-win-rate"
-  description = "Home performance by team"
-  database    = aws_glue_catalog_database.analytics.name
-  workgroup   = aws_athena_workgroup.analytics.id
-  query       = local.query_01
-}
+resource "aws_athena_named_query" "steelers" {
+  for_each = local.named_queries
 
-resource "aws_athena_named_query" "goals_by_month" {
-  name        = "02-goals-by-month"
-  description = "Matches and goals by event month"
+  name        = each.key
+  description = each.value.description
   database    = aws_glue_catalog_database.analytics.name
   workgroup   = aws_athena_workgroup.analytics.id
-  query       = local.query_02
-}
-
-resource "aws_athena_named_query" "reconcile_standings" {
-  name        = "03-reconcile-standings"
-  description = "Compare official standings points with points calculated from fixtures"
-  database    = aws_glue_catalog_database.analytics.name
-  workgroup   = aws_athena_workgroup.analytics.id
-  query       = local.query_03
+  query = replace(replace(replace(replace(replace(
+    file("${path.module}/../../athena/queries/${each.value.file}"),
+    "{{DATABASE}}", aws_glue_catalog_database.analytics.name),
+    "{{LEAGUE_ID}}", tostring(var.league_id)),
+    "{{NEXT_SEASON}}", tostring(var.season + 1)),
+    "{{SEASON}}", tostring(var.season)),
+  "{{TEAM}}", replace(var.focus_team, "'", "''"))
 }

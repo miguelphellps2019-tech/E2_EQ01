@@ -1,11 +1,15 @@
-"""Scheduled ingestion from API-Football into an AWS data lake.
+"""Ingesta programada desde API-Sports American Football (NFL) a un lago de datos AWS.
 
-The function performs three API calls (fixtures, teams, standings), stores the
-unaltered API payload plus ingestion metadata in S3 raw/, updates a small
-operational DynamoDB table, and starts the AWS Glue transformation job.
+La función hace tres llamadas (games, teams, standings), guarda la respuesta
+original más metadatos de ingesta en S3 raw/, actualiza una tabla operacional
+pequeña en DynamoDB e inicia el job de AWS Glue.
 
-No third-party Python packages are required in the Lambda deployment package;
-boto3 is supplied by the Lambda runtime and HTTP calls use urllib.
+Temporada: ``SEASON`` puede ser un año (p. ej. 2026) o ``auto`` (temporada NFL en
+curso: el año actual a partir de agosto, el anterior de enero a julio). Si el
+plan de API-Sports no incluye esa temporada y ``SEASON_FALLBACK_YEARS`` > 0, se
+intenta con temporadas anteriores y se usa la más reciente disponible.
+
+No requiere paquetes de terceros: boto3 viene en el runtime de Lambda y HTTP usa urllib.
 """
 
 from __future__ import annotations
@@ -28,20 +32,22 @@ import boto3
 LOGGER = logging.getLogger()
 LOGGER.setLevel(os.getenv("LOG_LEVEL", "INFO"))
 
-API_BASE_URL = os.getenv("API_BASE_URL", "https://v3.football.api-sports.io").rstrip("/")
+API_BASE_URL = os.getenv("API_BASE_URL", "https://v1.american-football.api-sports.io").rstrip("/")
 API_KEY_PARAMETER_NAME = os.getenv("API_KEY_PARAMETER_NAME", "")
 BUCKET_NAME = os.environ["BUCKET_NAME"]
 RAW_PREFIX = os.getenv("RAW_PREFIX", "raw").strip("/")
 DDB_TABLE_NAME = os.environ["DDB_TABLE_NAME"]
 GLUE_JOB_NAME = os.environ["GLUE_JOB_NAME"]
-LEAGUE_ID = int(os.getenv("LEAGUE_ID", "39"))
-SEASON = int(os.getenv("SEASON", "2024"))
+LEAGUE_ID = int(os.getenv("LEAGUE_ID", "1"))  # 1 = NFL
+SEASON_SETTING = os.getenv("SEASON", "auto").strip().lower()
+SEASON_FALLBACK_YEARS = int(os.getenv("SEASON_FALLBACK_YEARS", "3"))
+PRIMARY_ENDPOINT = "games"
 ENDPOINTS = tuple(
     endpoint.strip()
-    for endpoint in os.getenv("ENDPOINTS", "fixtures,teams,standings").split(",")
+    for endpoint in os.getenv("ENDPOINTS", "games,teams,standings").split(",")
     if endpoint.strip()
 )
-FIXTURE_TTL_DAYS = int(os.getenv("FIXTURE_TTL_DAYS", "400"))
+GAME_TTL_DAYS = int(os.getenv("GAME_TTL_DAYS", "400"))
 RUN_TTL_DAYS = int(os.getenv("RUN_TTL_DAYS", "30"))
 HTTP_TIMEOUT_SECONDS = int(os.getenv("HTTP_TIMEOUT_SECONDS", "25"))
 HTTP_MAX_ATTEMPTS = int(os.getenv("HTTP_MAX_ATTEMPTS", "3"))
@@ -55,6 +61,10 @@ table = dynamodb.Table(DDB_TABLE_NAME)
 
 class ApiSportsError(RuntimeError):
     """Raised when API-Sports returns an HTTP or logical API error."""
+
+
+class SeasonUnavailableError(ApiSportsError):
+    """La temporada no está en el plan o todavía no tiene datos."""
 
 
 def _utc_now() -> datetime:
@@ -77,6 +87,24 @@ def _compact_mapping(values: Mapping[str, Any]) -> dict[str, Any]:
     return compact
 
 
+def _to_int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _current_nfl_season(now: datetime) -> int:
+    """La temporada NFL N va de septiembre de N a febrero de N+1."""
+
+    return now.year if now.month >= 8 else now.year - 1
+
+
+def _candidate_seasons(now: datetime) -> list[int]:
+    first = _current_nfl_season(now) if SEASON_SETTING == "auto" else int(SEASON_SETTING)
+    return [first - offset for offset in range(SEASON_FALLBACK_YEARS + 1)]
+
+
 def _api_key() -> str:
     # Opción 1: variable de entorno de Lambda (cifrada en reposo con KMS). Se usa
     # cuando una SCP de la organización bloquea ssm:PutParameter.
@@ -96,11 +124,8 @@ def _api_key() -> str:
     return value
 
 
-def _request_parameters(endpoint: str) -> dict[str, str]:
-    parameters = {"league": str(LEAGUE_ID), "season": str(SEASON)}
-    if endpoint == "fixtures":
-        parameters["timezone"] = "UTC"
-    return parameters
+def _request_parameters(endpoint: str, season: int) -> dict[str, str]:
+    return {"league": str(LEAGUE_ID), "season": str(season)}
 
 
 def _logical_api_errors(payload: Mapping[str, Any]) -> list[str]:
@@ -120,15 +145,20 @@ def _validate_api_payload(endpoint: str, payload: Any) -> dict[str, Any]:
             f"{endpoint} devolvió un JSON de tipo {type(payload).__name__}, no un objeto."
         )
 
+    errors = payload.get("errors")
     logical_errors = _logical_api_errors(payload)
     if logical_errors:
-        raise ApiSportsError("; ".join(logical_errors))
+        message = "; ".join(logical_errors)
+        # {"plan": "Free plans do not have access to this season, try from 2022 to 2024."}
+        if isinstance(errors, dict) and ("plan" in errors or "season" in errors):
+            raise SeasonUnavailableError(message)
+        raise ApiSportsError(message)
 
     response_items = payload.get("response")
     if not isinstance(response_items, list):
         raise ApiSportsError(f"{endpoint} no devolvió el arreglo 'response'.")
     if not response_items:
-        raise ApiSportsError(
+        raise SeasonUnavailableError(
             f"{endpoint} devolvió cero registros; se conserva la última corrida completa."
         )
     return payload
@@ -145,11 +175,11 @@ def _validated_run_id(value: Any) -> str:
 
 
 def _get_json(
-    endpoint: str, api_key: str, deadline: float | None = None
+    endpoint: str, api_key: str, season: int, deadline: float | None = None
 ) -> tuple[dict[str, Any], dict[str, str], str]:
     """GET con reintentos. ``deadline`` (time.monotonic) evita que los reintentos
     excedan el timeout de Lambda: si no queda tiempo para otro intento, falla ya."""
-    query = urllib.parse.urlencode(_request_parameters(endpoint))
+    query = urllib.parse.urlencode(_request_parameters(endpoint, season))
     url = f"{API_BASE_URL}/{endpoint}?{query}"
     request = urllib.request.Request(
         url,
@@ -186,6 +216,8 @@ def _get_json(
                 raise last_error from exc
             retry_after = exc.headers.get("Retry-After")
             delay = float(retry_after) if retry_after and retry_after.isdigit() else 2 ** (attempt - 1)
+        except SeasonUnavailableError:
+            raise
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ApiSportsError) as exc:
             last_error = exc
             if isinstance(exc, ApiSportsError) or attempt == HTTP_MAX_ATTEMPTS:
@@ -209,6 +241,33 @@ def _get_json(
     raise ApiSportsError(f"No fue posible consultar {endpoint}: {last_error}")
 
 
+def _fetch_season(
+    api_key: str, now: datetime, deadline: float | None
+) -> tuple[int, dict[str, tuple[dict[str, Any], dict[str, str], str]], list[str]]:
+    """Busca la temporada más reciente disponible empezando por ``games``.
+
+    Solo cuando ``games`` responde con datos se piden los demás endpoints, así
+    cada temporada rechazada cuesta una sola solicitud de la cuota diaria.
+    """
+
+    skipped: list[str] = []
+    for season in _candidate_seasons(now):
+        try:
+            primary = _get_json(PRIMARY_ENDPOINT, api_key, season, deadline)
+        except SeasonUnavailableError as exc:
+            LOGGER.warning("Temporada %s no disponible: %s", season, exc)
+            skipped.append(f"{season}: {exc}")
+            continue
+        fetched = {PRIMARY_ENDPOINT: primary}
+        for endpoint in ENDPOINTS:
+            if endpoint != PRIMARY_ENDPOINT:
+                fetched[endpoint] = _get_json(endpoint, api_key, season, deadline)
+        return season, fetched, skipped
+    raise ApiSportsError(
+        "Ninguna temporada candidata está disponible en el plan: " + " | ".join(skipped)
+    )
+
+
 def _raw_key(entity: str, run_id: str, now: datetime) -> str:
     return (
         f"{RAW_PREFIX}/source=api_sports/entity={entity}/"
@@ -223,16 +282,17 @@ def _write_raw(
     request_url: str,
     run_id: str,
     now: datetime,
+    season: int,
 ) -> tuple[str, int]:
     wrapper = {
         "metadata": {
             "run_id": run_id,
             "ingested_at": now.isoformat(),
             "source": "api_sports",
-            "sport": "football",
+            "sport": "american_football",
             "entity": entity,
             "league_id": LEAGUE_ID,
-            "season": SEASON,
+            "season": season,
             "request_url": request_url,
             "rate_limit": dict(headers),
         },
@@ -250,66 +310,86 @@ def _write_raw(
             "entity": entity,
             "run-id": run_id,
             "league-id": str(LEAGUE_ID),
-            "season": str(SEASON),
+            "season": str(season),
         },
     )
     return key, len(body)
 
 
-def _fixture_items(payload: Mapping[str, Any], run_id: str, now: datetime) -> list[dict[str, Any]]:
+def _game_datetime(date_block: Any) -> str | None:
+    """game.date puede venir como objeto {date, time, timestamp} o como texto."""
+
+    if isinstance(date_block, str):
+        return date_block
+    if not isinstance(date_block, dict):
+        return None
+    timestamp = _to_int(date_block.get("timestamp"))
+    if timestamp:
+        return datetime.fromtimestamp(timestamp, tz=timezone.utc).isoformat()
+    if date_block.get("date"):
+        return f"{date_block['date']}T{date_block.get('time') or '00:00'}:00+00:00"
+    return None
+
+
+def _game_items(
+    payload: Mapping[str, Any], run_id: str, now: datetime, season: int
+) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
-    expires_at = int((now + timedelta(days=FIXTURE_TTL_DAYS)).timestamp())
+    expires_at = int((now + timedelta(days=GAME_TTL_DAYS)).timestamp())
     for record in payload.get("response", []):
-        fixture = record.get("fixture") or {}
-        league = record.get("league") or {}
+        game = record.get("game") or {}
         teams = record.get("teams") or {}
-        goals = record.get("goals") or {}
-        status = fixture.get("status") or {}
+        scores = record.get("scores") or {}
+        status = game.get("status") or {}
         home = teams.get("home") or {}
         away = teams.get("away") or {}
-        fixture_id = fixture.get("id")
-        if fixture_id is None:
+        game_id = _to_int(game.get("id"))
+        if game_id is None:
             continue
+        kickoff = _game_datetime(game.get("date"))
 
-        item = _compact_mapping(
-            {
-                "pk": f"FIXTURE#{fixture_id}",
-                "sk": "LATEST",
-                "gsi1pk": f"LEAGUE#{league.get('id', LEAGUE_ID)}#SEASON#{league.get('season', SEASON)}",
-                "gsi1sk": fixture.get("date") or "9999-12-31T00:00:00+00:00",
-                "entity_type": "fixture",
-                "fixture_id": int(fixture_id),
-                "league_id": int(league.get("id", LEAGUE_ID)),
-                "season": int(league.get("season", SEASON)),
-                "round": league.get("round"),
-                "fixture_date": fixture.get("date"),
-                "status_short": status.get("short"),
-                "status_long": status.get("long"),
-                "home_team_id": home.get("id"),
-                "home_team_name": home.get("name"),
-                "away_team_id": away.get("id"),
-                "away_team_name": away.get("name"),
-                "home_goals": goals.get("home"),
-                "away_goals": goals.get("away"),
-                "source_run_id": run_id,
-                "updated_at": now.isoformat(),
-                "expires_at": expires_at,
-            }
+        items.append(
+            _compact_mapping(
+                {
+                    "pk": f"GAME#{game_id}",
+                    "sk": "LATEST",
+                    "gsi1pk": f"LEAGUE#{LEAGUE_ID}#SEASON#{season}",
+                    "gsi1sk": kickoff or "9999-12-31T00:00:00+00:00",
+                    "entity_type": "game",
+                    "game_id": game_id,
+                    "league_id": LEAGUE_ID,
+                    "season": season,
+                    "stage": game.get("stage"),
+                    "week": game.get("week"),
+                    "kickoff": kickoff,
+                    "status_short": status.get("short"),
+                    "status_long": status.get("long"),
+                    "home_team_id": _to_int(home.get("id")),
+                    "home_team_name": home.get("name"),
+                    "away_team_id": _to_int(away.get("id")),
+                    "away_team_name": away.get("name"),
+                    "home_points": _to_int((scores.get("home") or {}).get("total")),
+                    "away_points": _to_int((scores.get("away") or {}).get("total")),
+                    "source_run_id": run_id,
+                    "updated_at": now.isoformat(),
+                    "expires_at": expires_at,
+                }
+            )
         )
-        items.append(item)
     return items
 
 
 def _write_operational_view(
-    fixture_payload: Mapping[str, Any],
+    games_payload: Mapping[str, Any],
     run_id: str,
     now: datetime,
+    season: int,
     counts: Mapping[str, int],
     raw_objects: Mapping[str, str],
 ) -> int:
-    fixture_items = _fixture_items(fixture_payload, run_id, now)
+    game_items = _game_items(games_payload, run_id, now, season)
     with table.batch_writer(overwrite_by_pkeys=["pk", "sk"]) as batch:
-        for item in fixture_items:
+        for item in game_items:
             batch.put_item(Item=item)
 
     table.put_item(
@@ -321,14 +401,14 @@ def _write_operational_view(
             "entity_type": "ingestion_run",
             "status": "RAW_READY",
             "league_id": LEAGUE_ID,
-            "season": SEASON,
+            "season": season,
             "counts": dict(counts),
             "raw_objects": dict(raw_objects),
             "created_at": now.isoformat(),
             "expires_at": int((now + timedelta(days=RUN_TTL_DAYS)).timestamp()),
         }
     )
-    return len(fixture_items)
+    return len(game_items)
 
 
 def _running_glue_job_run_id() -> str | None:
@@ -422,45 +502,39 @@ def lambda_handler(event: Mapping[str, Any] | None, context: Any) -> dict[str, A
 
     event = event or {}
     now = _utc_now()
-    # One deterministic raw snapshot per UTC day. Scheduler retries overwrite the
-    # same objects instead of creating duplicate small files.
-    run_id = _validated_run_id(
-        event.get("run_id")
-        or f"{now:%Y%m%d}-league-{LEAGUE_ID}-season-{SEASON}"
-    )
+    # Una fotografía raw determinista por día UTC: los reintentos sobrescriben
+    # los mismos objetos en lugar de crear archivos pequeños duplicados.
+    run_id = _validated_run_id(event.get("run_id") or f"{now:%Y%m%d}-league-{LEAGUE_ID}")
     invocation_id = getattr(context, "aws_request_id", str(uuid.uuid4()))
     LOGGER.info(
         "Inicio de ingesta run_id=%s invocation_id=%s league=%s season=%s endpoints=%s",
         run_id,
         invocation_id,
         LEAGUE_ID,
-        SEASON,
+        SEASON_SETTING,
         ENDPOINTS,
     )
 
     try:
-        if "fixtures" not in ENDPOINTS:
-            raise RuntimeError("ENDPOINTS debe incluir 'fixtures' para poblar DynamoDB.")
+        if PRIMARY_ENDPOINT not in ENDPOINTS:
+            raise RuntimeError(f"ENDPOINTS debe incluir '{PRIMARY_ENDPOINT}' para poblar DynamoDB.")
 
         api_key = _api_key()
-        deadline = _deadline(context)
-        fetched: dict[str, tuple[dict[str, Any], dict[str, str], str]] = {}
-        # Fetch every endpoint before writing, so a source failure does not leave a
-        # partially completed daily snapshot.
-        for endpoint in ENDPOINTS:
-            fetched[endpoint] = _get_json(endpoint, api_key, deadline)
+        # Se descargan todos los endpoints antes de escribir, para que un fallo de
+        # la fuente no deje una fotografía diaria incompleta.
+        season, fetched, skipped = _fetch_season(api_key, now, _deadline(context))
 
         raw_objects: dict[str, str] = {}
         raw_bytes: dict[str, int] = {}
         counts: dict[str, int] = {}
         for endpoint, (payload, headers, request_url) in fetched.items():
-            key, size = _write_raw(endpoint, payload, headers, request_url, run_id, now)
+            key, size = _write_raw(endpoint, payload, headers, request_url, run_id, now, season)
             raw_objects[endpoint] = f"s3://{BUCKET_NAME}/{key}"
             raw_bytes[endpoint] = size
             counts[endpoint] = int(payload.get("results", len(payload.get("response", []))))
 
-        ddb_fixture_count = _write_operational_view(
-            fetched["fixtures"][0], run_id, now, counts, raw_objects
+        ddb_game_count = _write_operational_view(
+            fetched[PRIMARY_ENDPOINT][0], run_id, now, season, counts, raw_objects
         )
         glue_job_run_id, glue_status = _start_glue(run_id, now.strftime("%Y-%m-%d"))
     except Exception as exc:
@@ -472,11 +546,13 @@ def lambda_handler(event: Mapping[str, Any] | None, context: Any) -> dict[str, A
         "run_id": run_id,
         "invocation_id": invocation_id,
         "league_id": LEAGUE_ID,
-        "season": SEASON,
+        "season": season,
+        "season_requested": SEASON_SETTING,
+        "seasons_skipped": skipped,
         "counts": counts,
         "raw_bytes": raw_bytes,
         "raw_objects": raw_objects,
-        "dynamodb_fixture_items": ddb_fixture_count,
+        "dynamodb_game_items": ddb_game_count,
         "glue_job_name": GLUE_JOB_NAME,
         "glue_job_run_id": glue_job_run_id,
         "glue_status": glue_status,

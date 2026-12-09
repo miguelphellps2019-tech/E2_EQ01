@@ -1,0 +1,452 @@
+{
+ "get": "games",
+ "parameters": {
+  "league": "1",
+  "season": "2026"
+ },
+ "errors": [],
+ "results": 7,
+ "response": [
+  {
+   "game": {
+    "id": 9001,
+    "stage": "Regular Season",
+    "week": "Week 1",
+    "date": {
+     "timezone": "UTC",
+     "date": "2026-09-13",
+     "time": "17:00",
+     "timestamp": 1789318800
+    },
+    "venue": {
+     "name": "Acrisure Stadium",
+     "city": "Pittsburgh"
+    },
+    "status": {
+     "short": "FT",
+     "long": "Finished",
+     "timer": null
+    }
+   },
+   "league": {
+    "id": 1,
+    "name": "NFL",
+    "season": "2026",
+    "logo": "",
+    "country": {
+     "name": "USA",
+     "code": "US",
+     "flag": ""
+    }
+   },
+   "teams": {
+    "home": {
+     "id": 22,
+     "name": "Pittsburgh Steelers",
+     "logo": ""
+    },
+    "away": {
+     "id": 9,
+     "name": "Cleveland Browns",
+     "logo": ""
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 7,
+     "quarter_2": 3,
+     "quarter_3": 7,
+     "quarter_4": 7,
+     "overtime": null,
+     "total": 24
+    },
+    "away": {
+     "quarter_1": 0,
+     "quarter_2": 10,
+     "quarter_3": 3,
+     "quarter_4": 7,
+     "overtime": null,
+     "total": 20
+    }
+   }
+  },
+  {
+   "game": {
+    "id": 9002,
+    "stage": "Regular Season",
+    "week": "Week 1",
+    "date": {
+     "timezone": "UTC",
+     "date": "2026-09-13",
+     "time": "20:25",
+     "timestamp": 1789331100
+    },
+    "venue": {
+     "name": "M&T Bank Stadium",
+     "city": "Baltimore"
+    },
+    "status": {
+     "short": "FT",
+     "long": "Finished",
+     "timer": null
+    }
+   },
+   "league": {
+    "id": 1,
+    "name": "NFL",
+    "season": "2026",
+    "logo": "",
+    "country": {
+     "name": "USA",
+     "code": "US",
+     "flag": ""
+    }
+   },
+   "teams": {
+    "home": {
+     "id": 5,
+     "name": "Baltimore Ravens",
+     "logo": ""
+    },
+    "away": {
+     "id": 10,
+     "name": "Cincinnati Bengals",
+     "logo": ""
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 7,
+     "quarter_2": 7,
+     "quarter_3": 3,
+     "quarter_4": 10,
+     "overtime": null,
+     "total": 27
+    },
+    "away": {
+     "quarter_1": 3,
+     "quarter_2": 7,
+     "quarter_3": 7,
+     "quarter_4": 7,
+     "overtime": null,
+     "total": 24
+    }
+   }
+  },
+  {
+   "game": {
+    "id": 9003,
+    "stage": "Regular Season",
+    "week": "Week 2",
+    "date": {
+     "timezone": "UTC",
+     "date": "2026-09-20",
+     "time": "17:00",
+     "timestamp": 1789923600
+    },
+    "venue": {
+     "name": "Paycor Stadium",
+     "city": "Cincinnati"
+    },
+    "status": {
+     "short": "FT",
+     "long": "Finished",
+     "timer": null
+    }
+   },
+   "league": {
+    "id": 1,
+    "name": "NFL",
+    "season": "2026",
+    "logo": "",
+    "country": {
+     "name": "USA",
+     "code": "US",
+     "flag": ""
+    }
+   },
+   "teams": {
+    "home": {
+     "id": 10,
+     "name": "Cincinnati Bengals",
+     "logo": ""
+    },
+    "away": {
+     "id": 22,
+     "name": "Pittsburgh Steelers",
+     "logo": ""
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 3,
+     "quarter_2": 7,
+     "quarter_3": 0,
+     "quarter_4": 7,
+     "overtime": null,
+     "total": 17
+    },
+    "away": {
+     "quarter_1": 7,
+     "quarter_2": 7,
+     "quarter_3": 3,
+     "quarter_4": 3,
+     "overtime": null,
+     "total": 20
+    }
+   }
+  },
+  {
+   "game": {
+    "id": 9004,
+    "stage": "Regular Season",
+    "week": "Week 2",
+    "date": {
+     "timezone": "UTC",
+     "date": "2026-09-21",
+     "time": "00:20",
+     "timestamp": 1789950000
+    },
+    "venue": {
+     "name": "Huntington Bank Field",
+     "city": "Cleveland"
+    },
+    "status": {
+     "short": "FT",
+     "long": "Finished",
+     "timer": null
+    }
+   },
+   "league": {
+    "id": 1,
+    "name": "NFL",
+    "season": "2026",
+    "logo": "",
+    "country": {
+     "name": "USA",
+     "code": "US",
+     "flag": ""
+    }
+   },
+   "teams": {
+    "home": {
+     "id": 9,
+     "name": "Cleveland Browns",
+     "logo": ""
+    },
+    "away": {
+     "id": 5,
+     "name": "Baltimore Ravens",
+     "logo": ""
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 0,
+     "quarter_2": 7,
+     "quarter_3": 7,
+     "quarter_4": 3,
+     "overtime": null,
+     "total": 17
+    },
+    "away": {
+     "quarter_1": 7,
+     "quarter_2": 7,
+     "quarter_3": 3,
+     "quarter_4": 7,
+     "overtime": null,
+     "total": 24
+    }
+   }
+  },
+  {
+   "game": {
+    "id": 9005,
+    "stage": "Regular Season",
+    "week": "Week 4",
+    "date": {
+     "timezone": "UTC",
+     "date": "2026-10-04",
+     "time": "17:00",
+     "timestamp": 1791133200
+    },
+    "venue": {
+     "name": "Acrisure Stadium",
+     "city": "Pittsburgh"
+    },
+    "status": {
+     "short": "AOT",
+     "long": "Finished After Over Time",
+     "timer": null
+    }
+   },
+   "league": {
+    "id": 1,
+    "name": "NFL",
+    "season": "2026",
+    "logo": "",
+    "country": {
+     "name": "USA",
+     "code": "US",
+     "flag": ""
+    }
+   },
+   "teams": {
+    "home": {
+     "id": 22,
+     "name": "Pittsburgh Steelers",
+     "logo": ""
+    },
+    "away": {
+     "id": 5,
+     "name": "Baltimore Ravens",
+     "logo": ""
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 3,
+     "quarter_2": 7,
+     "quarter_3": 7,
+     "quarter_4": 3,
+     "overtime": 3,
+     "total": 23
+    },
+    "away": {
+     "quarter_1": 7,
+     "quarter_2": 3,
+     "quarter_3": 3,
+     "quarter_4": 7,
+     "overtime": 0,
+     "total": 20
+    }
+   }
+  },
+  {
+   "game": {
+    "id": 9006,
+    "stage": "Regular Season",
+    "week": "Week 4",
+    "date": {
+     "timezone": "UTC",
+     "date": "2026-10-04",
+     "time": "20:05",
+     "timestamp": 1791144300
+    },
+    "venue": {
+     "name": "Huntington Bank Field",
+     "city": "Cleveland"
+    },
+    "status": {
+     "short": "FT",
+     "long": "Finished",
+     "timer": null
+    }
+   },
+   "league": {
+    "id": 1,
+    "name": "NFL",
+    "season": "2026",
+    "logo": "",
+    "country": {
+     "name": "USA",
+     "code": "US",
+     "flag": ""
+    }
+   },
+   "teams": {
+    "home": {
+     "id": 9,
+     "name": "Cleveland Browns",
+     "logo": ""
+    },
+    "away": {
+     "id": 10,
+     "name": "Cincinnati Bengals",
+     "logo": ""
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": 7,
+     "quarter_2": 0,
+     "quarter_3": 7,
+     "quarter_4": 3,
+     "overtime": null,
+     "total": 17
+    },
+    "away": {
+     "quarter_1": 7,
+     "quarter_2": 7,
+     "quarter_3": 7,
+     "quarter_4": 0,
+     "overtime": null,
+     "total": 21
+    }
+   }
+  },
+  {
+   "game": {
+    "id": 9007,
+    "stage": "Regular Season",
+    "week": "Week 15",
+    "date": {
+     "timezone": "UTC",
+     "date": "2026-12-13",
+     "time": "18:00",
+     "timestamp": 1797184800
+    },
+    "venue": {
+     "name": "M&T Bank Stadium",
+     "city": "Baltimore"
+    },
+    "status": {
+     "short": "NS",
+     "long": "Not Started",
+     "timer": null
+    }
+   },
+   "league": {
+    "id": 1,
+    "name": "NFL",
+    "season": "2026",
+    "logo": "",
+    "country": {
+     "name": "USA",
+     "code": "US",
+     "flag": ""
+    }
+   },
+   "teams": {
+    "home": {
+     "id": 5,
+     "name": "Baltimore Ravens",
+     "logo": ""
+    },
+    "away": {
+     "id": 22,
+     "name": "Pittsburgh Steelers",
+     "logo": ""
+    }
+   },
+   "scores": {
+    "home": {
+     "quarter_1": null,
+     "quarter_2": null,
+     "quarter_3": null,
+     "quarter_4": null,
+     "overtime": null,
+     "total": null
+    },
+    "away": {
+     "quarter_1": null,
+     "quarter_2": null,
+     "quarter_3": null,
+     "quarter_4": null,
+     "overtime": null,
+     "total": null
+    }
+   }
+  }
+ ]
+}

@@ -1,34 +1,30 @@
 locals {
-  fixtures_columns = [
-    { name = "fixture_id", type = "bigint" },
-    { name = "league_name", type = "string" },
-    { name = "league_country", type = "string" },
-    { name = "round_name", type = "string" },
-    { name = "fixture_timestamp", type = "timestamp" },
-    { name = "timezone", type = "string" },
-    { name = "referee", type = "string" },
-    { name = "venue_id", type = "bigint" },
+  games_columns = [
+    { name = "game_id", type = "bigint" },
+    { name = "stage", type = "string" },
+    { name = "week", type = "string" },
+    { name = "kickoff", type = "timestamp" },
     { name = "venue_name", type = "string" },
     { name = "venue_city", type = "string" },
-    { name = "status_long", type = "string" },
     { name = "status_short", type = "string" },
-    { name = "elapsed_minutes", type = "int" },
+    { name = "status_long", type = "string" },
+    { name = "league_name", type = "string" },
     { name = "home_team_id", type = "bigint" },
     { name = "home_team_name", type = "string" },
-    { name = "home_winner", type = "boolean" },
     { name = "away_team_id", type = "bigint" },
     { name = "away_team_name", type = "string" },
-    { name = "away_winner", type = "boolean" },
-    { name = "home_goals", type = "int" },
-    { name = "away_goals", type = "int" },
-    { name = "halftime_home", type = "int" },
-    { name = "halftime_away", type = "int" },
-    { name = "fulltime_home", type = "int" },
-    { name = "fulltime_away", type = "int" },
-    { name = "extratime_home", type = "int" },
-    { name = "extratime_away", type = "int" },
-    { name = "penalty_home", type = "int" },
-    { name = "penalty_away", type = "int" },
+    { name = "home_q1", type = "int" },
+    { name = "home_q2", type = "int" },
+    { name = "home_q3", type = "int" },
+    { name = "home_q4", type = "int" },
+    { name = "home_overtime", type = "int" },
+    { name = "home_points", type = "int" },
+    { name = "away_q1", type = "int" },
+    { name = "away_q2", type = "int" },
+    { name = "away_q3", type = "int" },
+    { name = "away_q4", type = "int" },
+    { name = "away_overtime", type = "int" },
+    { name = "away_points", type = "int" },
     { name = "run_id", type = "string" },
     { name = "ingested_at", type = "timestamp" },
     { name = "source_file", type = "string" }
@@ -38,50 +34,34 @@ locals {
     { name = "team_id", type = "bigint" },
     { name = "team_name", type = "string" },
     { name = "team_code", type = "string" },
-    { name = "country", type = "string" },
-    { name = "founded_year", type = "int" },
-    { name = "is_national", type = "boolean" },
+    { name = "city", type = "string" },
+    { name = "coach", type = "string" },
+    { name = "owner", type = "string" },
+    { name = "stadium", type = "string" },
+    { name = "established_year", type = "int" },
     { name = "logo_url", type = "string" },
-    { name = "venue_id", type = "bigint" },
-    { name = "venue_name", type = "string" },
-    { name = "venue_address", type = "string" },
-    { name = "venue_city", type = "string" },
-    { name = "venue_capacity", type = "int" },
-    { name = "venue_surface", type = "string" },
-    { name = "venue_image_url", type = "string" },
     { name = "run_id", type = "string" },
     { name = "ingested_at", type = "timestamp" },
     { name = "source_file", type = "string" }
   ]
 
   standings_columns = [
-    { name = "rank", type = "int" },
+    { name = "position", type = "int" },
     { name = "team_id", type = "bigint" },
     { name = "team_name", type = "string" },
-    { name = "team_logo_url", type = "string" },
-    { name = "points", type = "int" },
-    { name = "goal_difference", type = "int" },
-    { name = "group_name", type = "string" },
-    { name = "recent_form", type = "string" },
-    { name = "standing_status", type = "string" },
-    { name = "description", type = "string" },
-    { name = "all_played", type = "int" },
-    { name = "all_wins", type = "int" },
-    { name = "all_draws", type = "int" },
-    { name = "all_losses", type = "int" },
-    { name = "all_goals_for", type = "int" },
-    { name = "all_goals_against", type = "int" },
-    { name = "home_played", type = "int" },
-    { name = "home_wins", type = "int" },
-    { name = "home_draws", type = "int" },
-    { name = "home_losses", type = "int" },
-    { name = "away_played", type = "int" },
-    { name = "away_wins", type = "int" },
-    { name = "away_draws", type = "int" },
-    { name = "away_losses", type = "int" },
-    { name = "standing_updated_at", type = "timestamp" },
-    { name = "league_name", type = "string" },
-    { name = "league_country", type = "string" },
+    { name = "conference", type = "string" },
+    { name = "division", type = "string" },
+    { name = "won", type = "int" },
+    { name = "lost", type = "int" },
+    { name = "ties", type = "int" },
+    { name = "points_for", type = "int" },
+    { name = "points_against", type = "int" },
+    { name = "points_difference", type = "int" },
+    { name = "record_home", type = "string" },
+    { name = "record_road", type = "string" },
+    { name = "record_conference", type = "string" },
+    { name = "record_division", type = "string" },
+    { name = "streak", type = "string" },
     { name = "run_id", type = "string" },
     { name = "ingested_at", type = "timestamp" },
     { name = "source_file", type = "string" }
@@ -90,13 +70,13 @@ locals {
 
 resource "aws_glue_catalog_database" "analytics" {
   name        = local.database_name
-  description = "Curated API-Sports data exposed to Amazon Athena"
+  description = "Curated API-Sports NFL data exposed to Amazon Athena"
 }
 
-resource "aws_glue_catalog_table" "fixtures" {
+resource "aws_glue_catalog_table" "games" {
   database_name = aws_glue_catalog_database.analytics.name
-  name          = "fixtures"
-  description   = "Latest fixture snapshot, stored as Parquet and partitioned by league, season, and month"
+  name          = "games"
+  description   = "Latest NFL game snapshot, stored as Parquet and partitioned by league, season, and month"
   table_type    = "EXTERNAL_TABLE"
 
   parameters = {
@@ -113,11 +93,11 @@ resource "aws_glue_catalog_table" "fixtures" {
     "projection.event_month.format"        = "yyyy-MM"
     "projection.event_month.interval"      = "1"
     "projection.event_month.interval.unit" = "MONTHS"
-    "storage.location.template"            = "s3://${aws_s3_bucket.data_lake.id}/curated/fixtures/league_id=$${league_id}/season=$${season}/event_month=$${event_month}/"
+    "storage.location.template"            = "s3://${aws_s3_bucket.data_lake.id}/curated/games/league_id=$${league_id}/season=$${season}/event_month=$${event_month}/"
   }
 
   storage_descriptor {
-    location      = "s3://${aws_s3_bucket.data_lake.id}/curated/fixtures/"
+    location      = "s3://${aws_s3_bucket.data_lake.id}/curated/games/"
     input_format  = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
     output_format = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
 
@@ -127,7 +107,7 @@ resource "aws_glue_catalog_table" "fixtures" {
     }
 
     dynamic "columns" {
-      for_each = local.fixtures_columns
+      for_each = local.games_columns
       content {
         name = columns.value.name
         type = columns.value.type
@@ -154,7 +134,7 @@ resource "aws_glue_catalog_table" "fixtures" {
 resource "aws_glue_catalog_table" "teams" {
   database_name = aws_glue_catalog_database.analytics.name
   name          = "teams"
-  description   = "Teams and venues returned by API-Football"
+  description   = "NFL teams returned by API-Sports American Football"
   table_type    = "EXTERNAL_TABLE"
 
   parameters = {
@@ -202,7 +182,7 @@ resource "aws_glue_catalog_table" "teams" {
 resource "aws_glue_catalog_table" "standings" {
   database_name = aws_glue_catalog_database.analytics.name
   name          = "standings"
-  description   = "Latest league standings by team"
+  description   = "Latest NFL standings by team"
   table_type    = "EXTERNAL_TABLE"
 
   parameters = {
