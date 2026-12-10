@@ -1,0 +1,4 @@
+query,execution_id,status,data_scanned_bytes,data_scanned_mib,engine_ms,total_ms,estimated_cost_usd,result_rows,reason
+01_team_game_log.sql,ab40f27a-3c9a-4c41-80ab-392266af1571,SUCCEEDED,13093,0.012486457824707031,57381,57523,5e-05,21,
+02_points_by_month.sql,b965d0e2-66fd-4e2c-92fb-53eb4d606549,SUCCEEDED,10779,0.010279655456542969,59947,60069,5e-05,7,
+03_reconcile_standings.sql,7b168c6d-8dac-4aa3-8193-cceee5c999ec,SUCCEEDED,9483,0.009043693542480469,112748,112906,5e-05,32,

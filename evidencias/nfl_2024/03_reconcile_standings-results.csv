@@ -1,0 +1,33 @@
+conference,division,position,team_name,official_won,official_lost,official_ties,calc_won,calc_lost,calc_ties,difference,is_focus_team
+American Football Conference,AFC East,1,Buffalo Bills,13,4,0,13,4,0,0,false
+American Football Conference,AFC East,2,Miami Dolphins,8,9,0,7,9,0,1,false
+American Football Conference,AFC East,3,New York Jets,5,12,0,5,11,0,1,false
+American Football Conference,AFC East,4,New England Patriots,4,13,0,4,11,0,2,false
+American Football Conference,AFC North,1,Baltimore Ravens,12,5,0,11,5,0,1,false
+American Football Conference,AFC North,2,Pittsburgh Steelers,10,7,0,10,7,0,0,true
+American Football Conference,AFC North,3,Cincinnati Bengals,9,8,0,8,7,0,2,false
+American Football Conference,AFC North,4,Cleveland Browns,3,14,0,3,14,0,0,false
+American Football Conference,AFC South,1,Houston Texans,10,7,0,10,7,0,0,false
+American Football Conference,AFC South,2,Indianapolis Colts,8,9,0,7,9,0,1,false
+American Football Conference,AFC South,3,Jacksonville Jaguars,4,13,0,4,12,0,1,false
+American Football Conference,AFC South,4,Tennessee Titans,3,14,0,2,14,0,1,false
+American Football Conference,AFC West,1,Kansas City Chiefs,15,2,0,14,2,0,1,false
+American Football Conference,AFC West,2,Los Angeles Chargers,11,6,0,11,6,0,0,false
+American Football Conference,AFC West,3,Denver Broncos,10,7,0,10,6,0,1,false
+American Football Conference,AFC West,4,Las Vegas Raiders,4,13,0,4,13,0,0,false
+National Football Conference,NFC East,1,Philadelphia Eagles,14,3,0,14,3,0,0,false
+National Football Conference,NFC East,2,Washington Commanders,12,5,0,11,5,0,1,false
+National Football Conference,NFC East,3,Dallas Cowboys,7,10,0,7,10,0,0,false
+National Football Conference,NFC East,4,New York Giants,3,14,0,3,13,0,1,false
+National Football Conference,NFC North,1,Detroit Lions,15,2,0,14,2,0,1,false
+National Football Conference,NFC North,2,Minnesota Vikings,14,3,0,13,3,0,1,false
+National Football Conference,NFC North,3,Green Bay Packers,11,6,0,11,6,0,0,false
+National Football Conference,NFC North,4,Chicago Bears,5,12,0,5,11,0,1,false
+National Football Conference,NFC South,1,Tampa Bay Buccaneers,10,7,0,9,5,0,3,false
+National Football Conference,NFC South,2,Atlanta Falcons,8,9,0,7,7,0,3,false
+National Football Conference,NFC South,3,Carolina Panthers,5,12,0,2,11,0,4,false
+National Football Conference,NFC South,4,New Orleans Saints,5,12,0,5,12,0,0,false
+National Football Conference,NFC West,1,Los Angeles Rams,10,7,0,9,6,0,2,false
+National Football Conference,NFC West,2,Seattle Seahawks,10,7,0,9,6,0,2,false
+National Football Conference,NFC West,3,Arizona Cardinals,8,9,0,8,8,0,1,false
+National Football Conference,NFC West,4,San Francisco 49ers,6,11,0,6,11,0,0,false
