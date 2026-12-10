@@ -1,0 +1,181 @@
+<title>Steelers 2024 en AWS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: una columna de reporte; franja de marcador arriba, luego tubería, gráfica, bitácora y métricas. */
+:root{
+  --bg:#f3f4f6; --surface:#ffffff; --fg:#16181d; --muted:#5b6170; --line:#d9dce3;
+  --gold:#c98f00; --gold-soft:#fff3cf; --win:#1f7a4d; --loss:#b4342d; --pre:#8a8f9c;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111317; --surface:#1a1d23; --fg:#eceef2; --muted:#9aa1b0; --line:#2c3039;
+  --gold:#ffb612; --gold-soft:#3a2f12; --win:#4cc38a; --loss:#ff7b72; --pre:#7c8291; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111317; --surface:#1a1d23; --fg:#eceef2; --muted:#9aa1b0; --line:#2c3039;
+  --gold:#ffb612; --gold-soft:#3a2f12; --win:#4cc38a; --loss:#ff7b72; --pre:#7c8291; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+.wrap{max-width:1040px;margin:0 auto;padding-block:32px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:40px}
+h1,h2{font-family:var(--display);font-weight:700;letter-spacing:.01em;text-wrap:balance;margin:0;line-height:1.05}
+h1{font-size:clamp(2.4rem,6vw,3.6rem)}
+h2{font-size:1.75rem}
+p{margin:0;max-width:65ch}
+.eyebrow{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.lead{color:var(--muted);margin-top:10px}
+section{display:grid;gap:16px;min-width:0}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.board div{background:var(--surface);padding:16px 18px;display:grid;gap:2px;min-width:0}
+.board b{font-family:var(--display);font-size:2.4rem;line-height:1;font-variant-numeric:tabular-nums}
+.board span{font-size:.8rem;color:var(--muted)}
+.board .gold b{color:var(--gold)}
+.pipe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.step{background:var(--surface);border:1px solid var(--line);padding:12px;display:grid;gap:4px;align-content:start;min-width:0}
+.step strong{font-size:.9rem}
+.step code{font-family:var(--mono);font-size:.75rem;color:var(--muted);overflow-wrap:anywhere}
+.step .ok{font-size:.72rem;font-weight:600;color:var(--win);letter-spacing:.06em;text-transform:uppercase}
+.chartbox{background:var(--surface);border:1px solid var(--line);padding:16px;overflow-x:auto}
+.chartbox svg{display:block;min-width:640px;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.pre td{color:var(--pre)}
+tr.post td{background:var(--gold-soft)}
+.pill{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;font-size:.78rem;padding:1px 6px;border-radius:3px}
+.pill.G{color:var(--surface);background:var(--win)}
+.pill.P{color:var(--surface);background:var(--loss)}
+.stage{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase}
+.notes{display:grid;gap:8px;color:var(--muted);font-size:.88rem;padding-left:18px;margin:0}
+code.i{font-family:var(--mono);font-size:.85em}
+@media (max-width:760px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+
+<main class="wrap">
+  <header>
+    <div class="eyebrow">Proyecto E2 · EQ01 · Lago de datos en AWS (us-east-2)</div>
+    <h1>Pittsburgh Steelers, temporada NFL 2024</h1>
+    <p class="lead">Resultados reales que produjo el pipeline desplegado en AWS: la API de API-Sports, la Lambda que la descarga, Glue que la convierte en Parquet y Athena que la consulta. Corrida del 9 de diciembre de 2026, consultas del 10 de diciembre (UTC).</p>
+  </header>
+
+  <section aria-label="Resumen">
+    <div class="board">
+      <div class="gold"><b>10-7</b><span>Récord de temporada regular</span></div>
+      <div><b>14-28</b><span>Wild Card en Baltimore (eliminados)</span></div>
+      <div><b>335</b><span>Partidos de la NFL cargados</span></div>
+      <div><b>13 KB</b><span>Máximo escaneado por una consulta Athena</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Cómo llegaron los datos</h2>
+    <div class="pipe">
+      <div class="step"><span class="ok">OK</span><strong>API-Sports</strong><code>3 solicitudes · temporada 2024</code></div>
+      <div class="step"><span class="ok">OK</span><strong>Lambda</strong><code>games 335 · teams 34 · standings 32</code></div>
+      <div class="step"><span class="ok">OK</span><strong>S3 raw/</strong><code>331 KB de JSON original</code></div>
+      <div class="step"><span class="ok">OK</span><strong>DynamoDB</strong><code>335 partidos GAME#id</code></div>
+      <div class="step"><span class="ok">OK</span><strong>Glue → curated/</strong><code>Parquet por liga, temporada y mes</code></div>
+      <div class="step"><span class="ok">OK</span><strong>Athena</strong><code>3 de 3 consultas SUCCEEDED</code></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Diferencia de puntos, partido por partido</h2>
+    <p class="lead" style="margin:0">Cada barra es puntos a favor menos puntos en contra. La racha de cuatro derrotas al cierre de diciembre y enero llevó a un Wild Card de visita.</p>
+    <div class="legend"><span><i style="background:var(--win)"></i>Victoria</span><span><i style="background:var(--loss)"></i>Derrota</span><span><i style="background:var(--pre)"></i>Pretemporada</span></div>
+    <div class="chartbox"><svg id="chart" viewBox="0 0 960 300" role="img" aria-label="Diferencia de puntos por partido de los Steelers en 2024"></svg></div>
+  </section>
+
+  <section>
+    <h2>Bitácora de partidos (consulta 01)</h2>
+    <div class="scroll"><table id="log"></table></div>
+  </section>
+
+  <section>
+    <h2>Costo de las consultas en Athena</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Consulta</th><th>Estado</th><th class="n">Bytes escaneados</th><th class="n">Tiempo total</th><th class="n">Costo estimado</th></tr></thead>
+      <tbody>
+        <tr><td>01 · Bitácora de los Steelers</td><td>SUCCEEDED</td><td class="n">13,093</td><td class="n">57.5 s</td><td class="n">USD 0.00005</td></tr>
+        <tr><td>02 · Puntos por mes</td><td>SUCCEEDED</td><td class="n">10,779</td><td class="n">60.1 s</td><td class="n">USD 0.00005</td></tr>
+        <tr><td>03 · Conciliación con la tabla</td><td>SUCCEEDED</td><td class="n">9,483</td><td class="n">112.9 s</td><td class="n">USD 0.00005</td></tr>
+      </tbody>
+    </table></div>
+    <p class="lead" style="margin:0">Athena cobra USD 5 por TB con un mínimo de 10 MB por consulta. Las particiones por temporada y mes hacen que cada consulta lea solo unos KB.</p>
+  </section>
+
+  <section>
+    <h2>Notas</h2>
+    <ul class="notes">
+      <li>Se usa 2024 porque el plan gratuito de API-Sports solo permite las temporadas 2022 a 2024.</li>
+      <li>Las fechas están en UTC. Los partidos nocturnos de EE. UU. aparecen con la fecha del día siguiente, como Dallas el 7 de octubre.</li>
+      <li>La semana 9 no aparece porque fue la semana de descanso de los Steelers.</li>
+      <li>Archivos originales: <code class="i">evidencias/nfl_2024/</code> en la rama <code class="i">feat/nfl-steelers</code>.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+const GAMES = [
+  ["Pre Season","Week 1","2024-08-09","Local","Houston Texans",12,20],
+  ["Pre Season","Week 2","2024-08-17","Local","Buffalo Bills",3,9],
+  ["Pre Season","Week 3","2024-08-24","Visitante","Detroit Lions",17,24],
+  ["Regular Season","Week 1","2024-09-08","Visitante","Atlanta Falcons",18,10],
+  ["Regular Season","Week 2","2024-09-15","Visitante","Denver Broncos",13,6],
+  ["Regular Season","Week 3","2024-09-22","Local","Los Angeles Chargers",20,10],
+  ["Regular Season","Week 4","2024-09-29","Visitante","Indianapolis Colts",24,27],
+  ["Regular Season","Week 5","2024-10-07","Local","Dallas Cowboys",17,20],
+  ["Regular Season","Week 6","2024-10-13","Visitante","Las Vegas Raiders",32,13],
+  ["Regular Season","Week 7","2024-10-21","Local","New York Jets",37,15],
+  ["Regular Season","Week 8","2024-10-29","Local","New York Giants",26,18],
+  ["Regular Season","Week 10","2024-11-10","Visitante","Washington Commanders",28,27],
+  ["Regular Season","Week 11","2024-11-17","Local","Baltimore Ravens",18,16],
+  ["Regular Season","Week 12","2024-11-22","Visitante","Cleveland Browns",19,24],
+  ["Regular Season","Week 13","2024-12-01","Visitante","Cincinnati Bengals",44,38],
+  ["Regular Season","Week 14","2024-12-08","Local","Cleveland Browns",27,14],
+  ["Regular Season","Week 15","2024-12-15","Visitante","Philadelphia Eagles",13,27],
+  ["Regular Season","Week 16","2024-12-21","Visitante","Baltimore Ravens",17,34],
+  ["Regular Season","Week 17","2024-12-25","Local","Kansas City Chiefs",10,29],
+  ["Regular Season","Week 18","2025-01-05","Local","Cincinnati Bengals",17,19],
+  ["Post Season","Wild Card","2025-01-12","Visitante","Baltimore Ravens",14,28]
+];
+const STAGE_ES = {"Pre Season":"Pretemporada","Regular Season":"Regular","Post Season":"Playoffs"};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const rows = GAMES.map(([stage, week, date, venue, opp, pf, pa]) => {
+  const r = pf > pa ? "G" : "P";
+  const cls = stage === "Pre Season" ? "pre" : stage === "Post Season" ? "post" : "";
+  return `<tr class="${cls}"><td class="stage">${STAGE_ES[stage]}</td><td>${esc(week)}</td><td>${date}</td><td>${venue === "Local" ? "vs" : "@"} ${esc(opp)}</td><td class="n">${pf}-${pa}</td><td><span class="pill ${r}">${r}</span></td></tr>`;
+}).join("");
+document.getElementById("log").innerHTML =
+  `<thead><tr><th>Etapa</th><th>Semana</th><th>Fecha (UTC)</th><th>Rival</th><th class="n">Marcador</th><th>Res.</th></tr></thead><tbody>${rows}</tbody>`;
+
+(function chart(){
+  const svg = document.getElementById("chart");
+  const W = 960, H = 300, L = 44, R = 12, T = 16, B = 70;
+  const max = 25, y = v => T + (max - v) * (H - T - B) / (2 * max);
+  const step = (W - L - R) / GAMES.length, bw = step * 0.62;
+  let s = "";
+  for (const v of [-20, -10, 0, 10, 20]) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="${v === 0 ? 1.5 : 1}"/>`;
+    s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="JetBrains Mono, monospace">${v > 0 ? "+" + v : v}</text>`;
+  }
+  GAMES.forEach(([stage, week, , venue, opp, pf, pa], i) => {
+    const d = pf - pa, x = L + i * step + (step - bw) / 2;
+    const color = stage === "Pre Season" ? "var(--pre)" : d > 0 ? "var(--win)" : "var(--loss)";
+    const top = Math.min(y(d), y(0)), h = Math.abs(y(d) - y(0));
+    s += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(h, 1).toFixed(1)}" fill="${color}"><title>${esc(week)} ${venue === "Local" ? "vs" : "@"} ${esc(opp)}: ${pf}-${pa}</title></rect>`;
+    const ly = d >= 0 ? y(d) - 5 : y(d) + 13;
+    s += `<text x="${(x + bw / 2).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="var(--fg)" font-family="JetBrains Mono, monospace">${d > 0 ? "+" + d : d}</text>`;
+    const label = stage === "Pre Season" ? "P" + week.split(" ")[1] : week === "Wild Card" ? "WC" : week.replace("Week ", "S");
+    s += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - B + 18}" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="Inter, sans-serif">${label}</text>`;
+  });
+  s += `<text x="${L}" y="${H - 18}" font-size="11" fill="var(--muted)" font-family="Inter, sans-serif">P = pretemporada · S = semana de temporada regular · WC = Wild Card</text>`;
+  svg.innerHTML = s;
+})();
+</script>

@@ -34,6 +34,13 @@ El plan gratuito de API-Sports solo da acceso a las temporadas **2022 a 2024**. 
 - Si algo falla, el job imprime el traceback completo, y `trigger_pipeline.sh` muestra el `ErrorMessage` de Glue y las líneas de error del log.
 - Sin reintento automático (`max_retries = 0`) y con un timeout de 10 minutos.
 
+## Resultados reales (corrida en AWS)
+
+El pipeline completo se ejecutó en `us-east-2`: Lambda (335 partidos, 34 equipos, 32 posiciones), Glue `SUCCEEDED` y 3 de 3 consultas de Athena en `SUCCEEDED`, con 9–13 KB escaneados por consulta.
+
+- La página [`docs/resultados_nfl_2024.html`](resultados_nfl_2024.html) muestra el récord 10-7, la eliminación 14-28 en Wild Card, la diferencia de puntos por partido y la bitácora.
+- Los archivos originales de Athena están en `evidencias/nfl_2024/`.
+
 ## Probarlo en AWS CloudShell
 
 **Primera vez:**

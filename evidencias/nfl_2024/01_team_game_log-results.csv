@@ -1,0 +1,22 @@
+week,game_date,venue,opponent,points_for,points_against,result,status_short
+Week 1,2024-08-09,Local,Houston Texans,12,20,P,FT
+Week 2,2024-08-17,Local,Buffalo Bills,3,9,P,FT
+Week 3,2024-08-24,Visitante,Detroit Lions,17,24,P,FT
+Week 1,2024-09-08,Visitante,Atlanta Falcons,18,10,G,FT
+Week 2,2024-09-15,Visitante,Denver Broncos,13,6,G,FT
+Week 3,2024-09-22,Local,Los Angeles Chargers,20,10,G,FT
+Week 4,2024-09-29,Visitante,Indianapolis Colts,24,27,P,FT
+Week 5,2024-10-07,Local,Dallas Cowboys,17,20,P,FT
+Week 6,2024-10-13,Visitante,Las Vegas Raiders,32,13,G,FT
+Week 7,2024-10-21,Local,New York Jets,37,15,G,FT
+Week 8,2024-10-29,Local,New York Giants,26,18,G,FT
+Week 10,2024-11-10,Visitante,Washington Commanders,28,27,G,FT
+Week 11,2024-11-17,Local,Baltimore Ravens,18,16,G,FT
+Week 12,2024-11-22,Visitante,Cleveland Browns,19,24,P,FT
+Week 13,2024-12-01,Visitante,Cincinnati Bengals,44,38,G,FT
+Week 14,2024-12-08,Local,Cleveland Browns,27,14,G,FT
+Week 15,2024-12-15,Visitante,Philadelphia Eagles,13,27,P,FT
+Week 16,2024-12-21,Visitante,Baltimore Ravens,17,34,P,FT
+Week 17,2024-12-25,Local,Kansas City Chiefs,10,29,P,FT
+Week 18,2025-01-05,Local,Cincinnati Bengals,17,19,P,FT
+Wild Card,2025-01-12,Visitante,Baltimore Ravens,14,28,P,FT
