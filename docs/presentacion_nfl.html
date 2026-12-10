@@ -1,0 +1,697 @@
+<title>Lago de datos NFL EQ01</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: bandas a todo lo ancho; arriba la consola interactiva del pipeline, abajo arquitectura, pipeline, datos, repo y operación. */
+:root{
+  --bg:#f2f3f5; --surface:#ffffff; --sunk:#e8eaee; --fg:#15171c; --muted:#5a6070; --line:#d6d9e0;
+  --gold:#b98300; --gold-strong:#ffb612; --gold-soft:#fff1c7; --ok:#1d7a4c; --bad:#b3362e; --idle:#9aa0ad;
+  --term-bg:#14161b; --term-fg:#d9dde5; --term-dim:#8b93a3;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101216; --surface:#191c22; --sunk:#14171c; --fg:#eceef2; --muted:#9ba2b1; --line:#2b2f38;
+  --gold:#ffb612; --gold-strong:#ffb612; --gold-soft:#3a2e10; --ok:#4cc38a; --bad:#ff7b72; --idle:#5d6472;
+  --term-bg:#0b0c0f; --term-fg:#d9dde5; --term-dim:#7d8596; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101216; --surface:#191c22; --sunk:#14171c; --fg:#eceef2; --muted:#9ba2b1; --line:#2b2f38;
+  --gold:#ffb612; --gold-strong:#ffb612; --gold-soft:#3a2e10; --ok:#4cc38a; --bad:#ff7b72; --idle:#5d6472;
+  --term-bg:#0b0c0f; --term-fg:#d9dde5; --term-dim:#7d8596; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+.band{padding-block:44px}
+.band.alt{background:var(--surface);border-block:1px solid var(--line)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;text-wrap:balance;margin:0;line-height:1.05}
+h1{font-size:clamp(2.5rem,6vw,4rem)}
+h2{font-size:clamp(1.8rem,3.4vw,2.3rem)}
+h3{font-size:1.3rem}
+p{margin:0;max-width:68ch}
+.eyebrow{font-size:.74rem;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.lead{color:var(--muted)}
+code,.mono{font-family:var(--mono);font-size:.84em}
+.hero{background:var(--term-bg);color:var(--term-fg);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 44px);padding-bottom:40px}
+.hero .eyebrow{color:var(--gold-strong)}
+.hero .lead{color:var(--term-dim)}
+.hero h1 span{color:var(--gold-strong)}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.facts span{border:1px solid #343944;padding:4px 10px;font-size:.8rem;color:var(--term-fg);font-family:var(--mono)}
+.sechead{display:grid;gap:8px}
+
+/* Consola del pipeline */
+.flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.stage{all:unset;cursor:pointer;background:var(--surface);border:1px solid var(--line);padding:10px 10px 12px;display:grid;gap:3px;align-content:start;min-width:0;position:relative}
+.stage:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.stage .num{font-family:var(--mono);font-size:.7rem;color:var(--muted)}
+.stage b{font-size:.9rem;line-height:1.2}
+.stage small{font-size:.74rem;color:var(--muted);overflow-wrap:anywhere}
+.stage .st{font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--idle)}
+.stage[data-s="run"]{border-color:var(--gold)}
+.stage[data-s="run"] .st{color:var(--gold)}
+.stage[data-s="done"] .st{color:var(--ok)}
+.stage[data-s="done"]::after,.stage[data-s="run"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ok)}
+.stage[data-s="run"]::after{background:var(--gold)}
+.stage[aria-pressed="true"]{background:var(--gold-soft)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{all:unset;cursor:pointer;font-weight:600;font-size:.9rem;padding:9px 16px;background:var(--fg);color:var(--bg);border:1px solid var(--fg)}
+.btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn[disabled]{opacity:.45;cursor:default}
+.hint{font-size:.82rem;color:var(--muted)}
+.console{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px}
+.term{background:var(--term-bg);color:var(--term-fg);font-family:var(--mono);font-size:.78rem;line-height:1.6;padding:14px;margin:0;height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line)}
+.term .d{color:var(--term-dim)} .term .g{color:#4cc38a} .term .y{color:#ffb612} .term .r{color:#ff7b72}
+.out{background:var(--surface);border:1px solid var(--line);min-width:0;display:grid;grid-template-rows:auto 1fr}
+.outhead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.outhead b{font-size:.95rem}
+.outhead span{font-size:.75rem;color:var(--muted)}
+.outbody{padding:14px;overflow:auto;max-height:380px;display:grid;gap:12px;align-content:start}
+.tree{font-family:var(--mono);font-size:.76rem;line-height:1.65;margin:0;white-space:pre;overflow-x:auto;color:var(--fg)}
+.tree .d{color:var(--muted)}
+.qtabs{display:flex;flex-wrap:wrap;gap:6px}
+.qtab{all:unset;cursor:pointer;font-size:.78rem;padding:5px 10px;border:1px solid var(--line)}
+.qtab[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.qtab:focus-visible{outline:2px solid var(--gold)}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:.82rem}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono);font-size:.78rem;overflow-wrap:anywhere}
+
+/* Tablas */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.82rem}
+th,td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+th{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.wrap,th.wrap{white-space:normal;min-width:16em}
+tr.focus td{background:var(--gold-soft);font-weight:600}
+tr.dim td{color:var(--muted)}
+.pill{display:inline-block;min-width:1.5em;text-align:center;font-weight:700;font-size:.72rem;padding:1px 5px;color:var(--surface)}
+.pill.G{background:var(--ok)} .pill.P{background:var(--bad)}
+.diff{color:var(--bad);font-weight:600}
+
+/* Arquitectura */
+.arch{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:16px;align-items:start}
+.diagram{background:var(--surface);border:1px solid var(--line);padding:10px;overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:720px;height:auto}
+.node{cursor:pointer}
+.node rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.node:hover rect,.node:focus rect{stroke:var(--gold)}
+.node.sel rect{fill:var(--gold-soft);stroke:var(--gold);stroke-width:2}
+.node:focus{outline:none}
+.node text{fill:var(--fg);font-family:Inter,system-ui,sans-serif}
+.node text.sub{fill:var(--muted);font-size:10.5px}
+.edge{stroke:var(--muted);stroke-width:1.4;fill:none}
+.edge.main{stroke:var(--gold);stroke-width:2.2}
+.elabel{fill:var(--muted);font-size:10px;font-family:"JetBrains Mono",monospace}
+.detail{background:var(--surface);border:1px solid var(--line);padding:16px;display:grid;gap:10px;min-width:0}
+.detail ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.86rem}
+
+/* Pipeline detallado */
+.steps{display:grid;gap:0;border:1px solid var(--line);background:var(--surface)}
+.step{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step .k{font-family:var(--display);font-size:2rem;color:var(--gold);line-height:1}
+.step h3{margin-bottom:4px}
+.step p,.step li{font-size:.86rem}
+.step ul{margin:0;padding-left:16px;display:grid;gap:2px}
+.step .lbl{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px}
+
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);padding:16px;display:grid;gap:10px;align-content:start;min-width:0}
+.band.alt .panel{background:var(--bg)}
+.panel p,.panel li{font-size:.86rem}
+.panel ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.lesson{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
+.lesson:last-child{border-bottom:0}
+.lesson b{font-size:.92rem}
+.lesson p{font-size:.84rem;color:var(--muted)}
+.cmd{background:var(--term-bg);color:var(--term-fg);font-family:var(--mono);font-size:.8rem;line-height:1.7;padding:14px;margin:0;overflow-x:auto;white-space:pre}
+.cmd .d{color:var(--term-dim)}
+footer{padding-block:28px;color:var(--muted);font-size:.8rem}
+
+@media (max-width:980px){
+  .flow{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .console,.arch{grid-template-columns:minmax(0,1fr)}
+  .step{grid-template-columns:44px minmax(0,1fr)}
+  .step > div:nth-child(n+3){grid-column:2}
+  .grid3{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  .flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .term{height:300px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Proyecto E2 · Equipo EQ01 · Cómputo en la nube</div>
+    <h1>Lago de datos NFL en AWS: <span>Pittsburgh Steelers 2024</span></h1>
+    <p class="lead">Un pipeline serverless descarga cada día los partidos, equipos y posiciones de la NFL desde API-Sports, los guarda tal cual en S3, los convierte en tablas Parquet con AWS Glue y los deja listos para consultarse con SQL en Athena. Todo se crea con Terraform.</p>
+    <div class="facts"><span>us-east-2</span><span>temporada 2024</span><span>8 servicios AWS</span><span>Terraform</span><span>Python 3.12</span><span>corrida real: 9 dic 2026</span></div>
+  </div>
+</header>
+
+<!-- 1. Interfaz -->
+<section class="band">
+  <div class="wrap">
+    <div class="sechead">
+      <div class="eyebrow">1 · Cómo funciona</div>
+      <h2>Una corrida del pipeline, paso a paso</h2>
+      <p class="lead">Reproduce la corrida real que se hizo en AWS. Pulsa <b>Ejecutar pipeline</b> para verla avanzar, o elige una etapa para ver qué produjo. Los conteos, tamaños, tiempos y resultados de Athena son los que dio AWS.</p>
+    </div>
+    <div class="controls">
+      <button class="btn" id="run" type="button">Ejecutar pipeline</button>
+      <button class="btn ghost" id="next" type="button">Siguiente paso</button>
+      <button class="btn ghost" id="reset" type="button">Reiniciar</button>
+      <span class="hint" id="status">Mostrando el resultado final de la corrida.</span>
+    </div>
+    <div class="flow" id="flow" role="group" aria-label="Etapas del pipeline"></div>
+    <div class="console">
+      <pre class="term" id="term" aria-live="polite" aria-label="Registro de la corrida"></pre>
+      <div class="out">
+        <div class="outhead"><b id="outtitle"></b><span id="outsub"></span></div>
+        <div class="outbody" id="outbody"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Arquitectura -->
+<section class="band alt">
+  <div class="wrap">
+    <div class="sechead">
+      <div class="eyebrow">2 · Arquitectura</div>
+      <h2>Los servicios y cómo se conectan</h2>
+      <p class="lead">La línea dorada es el camino del dato. Selecciona un servicio para ver su recurso de Terraform, su configuración y sus permisos.</p>
+    </div>
+    <div class="arch">
+      <div class="diagram"><svg id="arch" viewBox="0 0 900 380" role="group" aria-label="Diagrama de arquitectura del lago de datos"></svg></div>
+      <div class="detail" id="detail" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Pipeline -->
+<section class="band">
+  <div class="wrap">
+    <div class="sechead">
+      <div class="eyebrow">3 · Pipeline</div>
+      <h2>Qué hace cada etapa</h2>
+      <p class="lead">Cada etapa deja un resultado que se puede revisar por separado. Si una falla, las anteriores no se pierden: el JSON original en <code>raw/</code> permite reprocesar sin volver a gastar cuota de la API.</p>
+    </div>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<!-- 4. Datos -->
+<section class="band alt">
+  <div class="wrap">
+    <div class="sechead">
+      <div class="eyebrow">4 · Estructura de los datos</div>
+      <h2>Capas del lago, tablas y ciclo de vida</h2>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Bucket S3 (un solo bucket por proyecto)</h3>
+<pre class="tree">s3://e2-eq01-nfl-&lt;cuenta&gt;-&lt;sufijo&gt;/
+├─ raw/source=api_sports/entity=&lt;games|teams|standings&gt;/
+│    ingestion_date=YYYY-MM-DD/run_id=&lt;id&gt;.json   <span class="d">JSON original + metadatos</span>
+├─ curated/games/league_id=1/season=2024/event_month=YYYY-MM/*.parquet
+├─ curated/teams/league_id=1/season=2024/*.parquet
+├─ curated/standings/league_id=1/season=2024/*.parquet
+├─ glue-assets/raw_to_curated.py                  <span class="d">script del job</span>
+├─ glue-temp/                                     <span class="d">temporales de Glue</span>
+└─ athena-results/                                <span class="d">salidas de consultas</span></pre>
+        <p class="lead">Cifrado SSE-S3, acceso público bloqueado, versionado activo y una política que exige HTTPS.</p>
+      </div>
+      <div class="panel">
+        <h3>Ciclo de vida automático</h3>
+        <div class="scroll"><table>
+          <thead><tr><th>Prefijo</th><th class="n">IA</th><th class="n">Glacier</th><th class="n">Borrado</th></tr></thead>
+          <tbody>
+            <tr><td><code>raw/</code></td><td class="n">30 días</td><td class="n">90 días</td><td class="n">365 días</td></tr>
+            <tr><td><code>curated/</code></td><td class="n">90 días</td><td class="n">365 días</td><td class="n">730 días</td></tr>
+            <tr><td><code>athena-results/</code></td><td class="n">—</td><td class="n">—</td><td class="n">7 días</td></tr>
+            <tr><td><code>glue-temp/</code></td><td class="n">—</td><td class="n">—</td><td class="n">7 días</td></tr>
+          </tbody>
+        </table></div>
+        <p class="lead">Las versiones anteriores se borran a los 7–30 días, los <i>delete markers</i> huérfanos se limpian solos y las cargas multiparte incompletas se abortan a los 7 días.</p>
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="panel">
+        <h3>Tabla <code>games</code></h3>
+        <p class="lead">Un partido por fila. Particiones: <code>league_id</code>, <code>season</code>, <code>event_month</code>.</p>
+        <p class="mono" style="font-size:.76rem;line-height:1.7">game_id · stage · week · kickoff · venue_name · venue_city · status_short · status_long · league_name · home_team_id · home_team_name · away_team_id · away_team_name · home_q1..q4 · home_overtime · home_points · away_q1..q4 · away_overtime · away_points · run_id · ingested_at · source_file</p>
+      </div>
+      <div class="panel">
+        <h3>Tabla <code>standings</code></h3>
+        <p class="lead">La tabla oficial por equipo. Particiones: <code>league_id</code>, <code>season</code>.</p>
+        <p class="mono" style="font-size:.76rem;line-height:1.7">position · team_id · team_name · conference · division · won · lost · ties · points_for · points_against · points_difference · record_home · record_road · record_conference · record_division · streak · run_id · ingested_at · source_file</p>
+      </div>
+      <div class="panel">
+        <h3>Tabla <code>teams</code> y DynamoDB</h3>
+        <p class="lead"><code>teams</code>: team_id, nombre, código, ciudad, coach, owner, estadio, año de fundación y logo.</p>
+        <p class="lead">DynamoDB <code>e2-eq01-nfl-operational</code> (bajo demanda): <code>pk</code>/<code>sk</code> = <code>GAME#id</code>/<code>LATEST</code> y <code>RUN#id</code>/<code>METADATA</code>. El índice <code>gsi1</code> lista los partidos de una temporada por fecha. Los partidos expiran por TTL (<code>expires_at</code>) a los 400 días y las corridas a los 30.</p>
+      </div>
+    </div>
+    <p class="lead">El catálogo usa <i>partition projection</i>: Athena calcula las particiones a partir del filtro, sin crawlers ni <code>MSCK REPAIR</code>. Una prueba automática verifica que las columnas y tipos que escribe Glue coinciden exactamente con los de <code>catalog.tf</code>.</p>
+  </div>
+</section>
+
+<!-- 5. Repositorio -->
+<section class="band">
+  <div class="wrap">
+    <div class="sechead">
+      <div class="eyebrow">5 · Estructura del proyecto</div>
+      <h2>El repositorio</h2>
+      <p class="lead">Rama <code>feat/nfl-steelers</code> de <code>miguelphellps2019-tech/E2_EQ01</code>.</p>
+    </div>
+    <div class="grid2">
+      <div class="panel" style="overflow-x:auto">
+<pre class="tree">E2_EQ01/
+├─ infrastructure/terraform/   <span class="d">toda la infraestructura</span>
+│  ├─ versions.tf              <span class="d">proveedores y nombres</span>
+│  ├─ variables.tf             <span class="d">región, temporada 2022–2024, equipo</span>
+│  ├─ storage.tf               <span class="d">bucket, cifrado, lifecycle</span>
+│  ├─ compute.tf               <span class="d">Lambda, Glue, Scheduler, SQS, logs</span>
+│  ├─ dynamodb.tf              <span class="d">tabla operacional</span>
+│  ├─ catalog.tf               <span class="d">base y tablas del Glue Catalog</span>
+│  ├─ athena.tf                <span class="d">workgroup y consultas guardadas</span>
+│  ├─ iam.tf                   <span class="d">roles de servicio</span>
+│  ├─ access_roles.tf          <span class="d">4 roles humanos</span>
+│  └─ terraform.tfvars         <span class="d">us-east-2, season = 2024</span>
+├─ src/
+│  ├─ lambda_ingest/app.py     <span class="d">ingesta API → S3 + DynamoDB</span>
+│  └─ glue/raw_to_curated.py   <span class="d">JSON → Parquet</span>
+├─ athena/queries/             <span class="d">01, 02, 03 (.sql)</span>
+├─ scripts/
+│  ├─ cloudshell_setup.sh      <span class="d">instala Terraform y boto3</span>
+│  ├─ deploy.sh / destroy.sh   <span class="d">crear / borrar todo</span>
+│  ├─ trigger_pipeline.sh      <span class="d">corre Lambda y espera a Glue</span>
+│  ├─ run_athena_queries.py    <span class="d">consultas + métricas</span>
+│  └─ collect_evidence.sh      <span class="d">configuración real de AWS</span>
+├─ tests/                      <span class="d">29 pruebas con pytest + moto</span>
+├─ docs/                       <span class="d">guía, arquitectura, costos, ADR</span>
+└─ evidencias/nfl_2024/        <span class="d">resultados reales de Athena</span></pre>
+      </div>
+      <div class="panel">
+        <h3>Pruebas locales, sin AWS ni API key</h3>
+        <ul>
+          <li><b>Simulación de la ingesta</b> con <code>moto</code>: S3, DynamoDB y Glue falsos, y la API simulada con datos de ejemplo.</li>
+          <li><b>Transformación de Glue</b> en Python puro: marcadores, tiempo extra, partidos no jugados, duplicados y campos faltantes.</li>
+          <li><b>Contrato de esquema</b>: columnas y tipos de Glue contra el catálogo de Athena.</li>
+          <li><b>Plantillas SQL</b>: que se rendericen y escapen bien el nombre del equipo.</li>
+          <li><b>Casos de error</b>: temporada fuera del plan, cuota agotada, Glue ya en ejecución y Lambda sin tiempo.</li>
+        </ul>
+<pre class="cmd"><span class="d"># en la PC</span>
+pip install -r requirements-dev.txt
+pytest -q           <span class="d"># 29 passed</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Operación -->
+<section class="band alt">
+  <div class="wrap">
+    <div class="sechead">
+      <div class="eyebrow">6 · Seguridad, costos y lecciones</div>
+      <h2>Lo que se aprendió al desplegarlo</h2>
+    </div>
+    <div class="grid3">
+      <div class="panel">
+        <h3>Roles de acceso</h3>
+        <ul>
+          <li><b>data-engineer</b>: opera Lambda y Glue y escribe en el lago. No puede leer la API key.</li>
+          <li><b>analyst</b>: consulta <code>curated/</code> con Athena. No ve <code>raw/</code>.</li>
+          <li><b>data-owner</b>: revisa retención, cifrado y políticas.</li>
+          <li><b>security-auditor</b>: solo lectura de logs, IAM y configuración.</li>
+        </ul>
+        <p class="lead">Cada servicio tiene su propio rol con permisos mínimos. El de Glue tiene acceso solo al bucket del proyecto.</p>
+      </div>
+      <div class="panel">
+        <h3>Costo de una corrida</h3>
+        <div class="scroll"><table>
+          <tbody>
+            <tr><td>Glue (2 DPU × 65 s)</td><td class="n">≈ USD 0.016</td></tr>
+            <tr><td>Athena (3 consultas, mínimo 10 MB c/u)</td><td class="n">USD 0.00015</td></tr>
+            <tr><td>Lambda, S3, DynamoDB</td><td class="n">&lt; USD 0.001</td></tr>
+            <tr><td><b>Total aproximado</b></td><td class="n"><b>≈ USD 0.02</b></td></tr>
+          </tbody>
+        </table></div>
+        <p class="lead">Estimación a precios públicos de us-east-2. Glue es casi todo el costo. El límite de Athena por consulta es de 100 MiB, y las consultas reales leyeron 9–13 KB.</p>
+      </div>
+      <div class="panel">
+        <h3>Problemas resueltos</h3>
+        <div class="lesson"><b>SCP niega us-east-1</b><p>La cuenta del curso bloquea S3, DynamoDB, Glue y SQS en us-east-1. Todo se despliega en us-east-2, y Terraform rechaza us-east-1.</p></div>
+        <div class="lesson"><b>SSM bloqueado</b><p>Como <code>ssm:PutParameter</code> está negado, la API key va como variable cifrada de la Lambda y se escribe sin mostrarse al desplegar.</p></div>
+        <div class="lesson"><b>Plan gratuito: solo 2022–2024</b><p>La API rechaza 2025 y 2026, así que el proyecto fija la temporada 2024.</p></div>
+        <div class="lesson"><b>Glue sin permiso en <code>curated_$folder$</code></b><p>Spark escribe un marcador fuera de <code>curated/*</code>. El rol se amplió a todo el bucket del proyecto, y la corrida siguiente terminó en SUCCEEDED.</p></div>
+        <div class="lesson"><b>CloudShell con 1 GB</b><p>Los proveedores de Terraform se guardan en <code>/tmp</code> y solo se instala boto3.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Ponerlo en marcha -->
+<section class="band">
+  <div class="wrap">
+    <div class="sechead">
+      <div class="eyebrow">7 · Ponerlo en marcha</div>
+      <h2>De cero a resultados en AWS CloudShell</h2>
+    </div>
+<pre class="cmd">git clone -b feat/nfl-steelers https://github.com/miguelphellps2019-tech/E2_EQ01.git E2_EQ01_nfl
+cd E2_EQ01_nfl
+bash scripts/cloudshell_setup.sh &amp;&amp; source ~/.bashrc   <span class="d"># Terraform + boto3</span>
+./scripts/deploy.sh                 <span class="d"># pide la API key sin mostrarla; escribe "yes"</span>
+./scripts/trigger_pipeline.sh       <span class="d"># Lambda → S3 → DynamoDB → Glue (espera a SUCCEEDED)</span>
+python3 scripts/run_athena_queries.py
+./scripts/collect_evidence.sh       <span class="d"># configuración real para la entrega</span>
+./scripts/destroy.sh                <span class="d"># al terminar, borra todo</span></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Equipo EQ01 · Datos de API-Sports American Football, temporada NFL 2024. Fechas en UTC. Corrida real del 9 de diciembre de 2026 en us-east-2.</div>
+</footer>
+
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- Datos reales de la corrida ---------- */
+const Q1 = [
+  ["Pre Season","Week 1","2024-08-09","Local","Houston Texans",12,20],
+  ["Pre Season","Week 2","2024-08-17","Local","Buffalo Bills",3,9],
+  ["Pre Season","Week 3","2024-08-24","Visitante","Detroit Lions",17,24],
+  ["Regular Season","Week 1","2024-09-08","Visitante","Atlanta Falcons",18,10],
+  ["Regular Season","Week 2","2024-09-15","Visitante","Denver Broncos",13,6],
+  ["Regular Season","Week 3","2024-09-22","Local","Los Angeles Chargers",20,10],
+  ["Regular Season","Week 4","2024-09-29","Visitante","Indianapolis Colts",24,27],
+  ["Regular Season","Week 5","2024-10-07","Local","Dallas Cowboys",17,20],
+  ["Regular Season","Week 6","2024-10-13","Visitante","Las Vegas Raiders",32,13],
+  ["Regular Season","Week 7","2024-10-21","Local","New York Jets",37,15],
+  ["Regular Season","Week 8","2024-10-29","Local","New York Giants",26,18],
+  ["Regular Season","Week 10","2024-11-10","Visitante","Washington Commanders",28,27],
+  ["Regular Season","Week 11","2024-11-17","Local","Baltimore Ravens",18,16],
+  ["Regular Season","Week 12","2024-11-22","Visitante","Cleveland Browns",19,24],
+  ["Regular Season","Week 13","2024-12-01","Visitante","Cincinnati Bengals",44,38],
+  ["Regular Season","Week 14","2024-12-08","Local","Cleveland Browns",27,14],
+  ["Regular Season","Week 15","2024-12-15","Visitante","Philadelphia Eagles",13,27],
+  ["Regular Season","Week 16","2024-12-21","Visitante","Baltimore Ravens",17,34],
+  ["Regular Season","Week 17","2024-12-25","Local","Kansas City Chiefs",10,29],
+  ["Regular Season","Week 18","2025-01-05","Local","Cincinnati Bengals",17,19],
+  ["Post Season","Wild Card","2025-01-12","Visitante","Baltimore Ravens",14,28]
+];
+const Q2 = [
+  ["2024-08",49,34.9,3,32,53],["2024-09",61,42.6,4,75,53],["2024-10",58,47.3,4,112,66],
+  ["2024-11",55,44.9,3,65,67],["2024-12",68,46.2,5,111,142],["2025-01",26,47.0,2,31,47],["2025-02",1,62.0,0,0,0]
+];
+const Q3 = [
+  ["AFC","AFC East",1,"Buffalo Bills",13,4,13,4],["AFC","AFC East",2,"Miami Dolphins",8,9,7,9],
+  ["AFC","AFC East",3,"New York Jets",5,12,5,11],["AFC","AFC East",4,"New England Patriots",4,13,4,11],
+  ["AFC","AFC North",1,"Baltimore Ravens",12,5,11,5],["AFC","AFC North",2,"Pittsburgh Steelers",10,7,10,7],
+  ["AFC","AFC North",3,"Cincinnati Bengals",9,8,8,7],["AFC","AFC North",4,"Cleveland Browns",3,14,3,14],
+  ["AFC","AFC South",1,"Houston Texans",10,7,10,7],["AFC","AFC South",2,"Indianapolis Colts",8,9,7,9],
+  ["AFC","AFC South",3,"Jacksonville Jaguars",4,13,4,12],["AFC","AFC South",4,"Tennessee Titans",3,14,2,14],
+  ["AFC","AFC West",1,"Kansas City Chiefs",15,2,14,2],["AFC","AFC West",2,"Los Angeles Chargers",11,6,11,6],
+  ["AFC","AFC West",3,"Denver Broncos",10,7,10,6],["AFC","AFC West",4,"Las Vegas Raiders",4,13,4,13],
+  ["NFC","NFC East",1,"Philadelphia Eagles",14,3,14,3],["NFC","NFC East",2,"Washington Commanders",12,5,11,5],
+  ["NFC","NFC East",3,"Dallas Cowboys",7,10,7,10],["NFC","NFC East",4,"New York Giants",3,14,3,13],
+  ["NFC","NFC North",1,"Detroit Lions",15,2,14,2],["NFC","NFC North",2,"Minnesota Vikings",14,3,13,3],
+  ["NFC","NFC North",3,"Green Bay Packers",11,6,11,6],["NFC","NFC North",4,"Chicago Bears",5,12,5,11],
+  ["NFC","NFC South",1,"Tampa Bay Buccaneers",10,7,9,5],["NFC","NFC South",2,"Atlanta Falcons",8,9,7,7],
+  ["NFC","NFC South",3,"Carolina Panthers",5,12,2,11],["NFC","NFC South",4,"New Orleans Saints",5,12,5,12],
+  ["NFC","NFC West",1,"Los Angeles Rams",10,7,9,6],["NFC","NFC West",2,"Seattle Seahawks",10,7,9,6],
+  ["NFC","NFC West",3,"Arizona Cardinals",8,9,8,8],["NFC","NFC West",4,"San Francisco 49ers",6,11,6,11]
+];
+const CURATED = [
+  ["games","event_month=2024-08","12.3 KiB"],["games","event_month=2024-09","12.5 KiB"],["games","event_month=2024-10","12.6 KiB"],
+  ["games","event_month=2024-11","12.6 KiB"],["games","event_month=2024-12","13.1 KiB"],["games","event_month=2025-01","11.2 KiB"],
+  ["games","event_month=2025-02","8.2 KiB"],["standings","","7.9 KiB"],["teams","","7.5 KiB"]
+];
+const STAGE_ES = {"Pre Season":"Pretemporada","Regular Season":"Regular","Post Season":"Playoffs"};
+
+/* ---------- Salidas por etapa ---------- */
+function outScheduler(){
+  return `<dl class="kv">
+    <dt>Programa</dt><dd>e2-eq01-nfl-daily-ingestion</dd>
+    <dt>Expresión</dt><dd>cron(10 3 * * ? *) · UTC</dd>
+    <dt>Destino</dt><dd>Lambda e2-eq01-nfl-ingest</dd>
+    <dt>Reintentos</dt><dd>3, durante máximo 1 h</dd>
+    <dt>Si falla</dt><dd>mensaje a la cola SQS e2-eq01-nfl-scheduler-dlq</dd>
+    <dt>Esta corrida</dt><dd>invocación manual con trigger_pipeline.sh (mismo payload)</dd>
+  </dl>`;
+}
+function outApi(){
+  return `<div class="scroll"><table>
+    <thead><tr><th>Solicitud</th><th class="n">Registros</th><th class="n">Bytes guardados</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /games?league=1&amp;season=2024</code></td><td class="n">335</td><td class="n">298,654</td></tr>
+      <tr><td><code>GET /teams?league=1&amp;season=2024</code></td><td class="n">34</td><td class="n">11,404</td></tr>
+      <tr><td><code>GET /standings?league=1&amp;season=2024</code></td><td class="n">32</td><td class="n">21,030</td></tr>
+    </tbody></table></div>
+    <p class="hint">3 de las 100 solicitudes diarias del plan gratuito. Los 335 partidos cubren pretemporada, temporada regular y playoffs de toda la liga.</p>`;
+}
+function outRaw(){
+  return `<pre class="tree">raw/source=api_sports/
+├─ entity=games/ingestion_date=2026-12-09/
+│    run_id=20261209-league-1.json        <span class="d">291.7 KiB</span>
+├─ entity=teams/ingestion_date=2026-12-09/
+│    run_id=20261209-league-1.json         <span class="d">11.1 KiB</span>
+└─ entity=standings/ingestion_date=2026-12-09/
+     run_id=20261209-league-1.json         <span class="d">20.5 KiB</span></pre>
+<pre class="tree"><span class="d">// cada archivo = metadatos + respuesta original</span>
+{ "metadata": { "run_id": "20261209-league-1", "sport": "american_football",
+                "league_id": 1, "season": 2024, "entity": "games",
+                "rate_limit": { "x-ratelimit-requests-remaining": "…" } },
+  "payload":  { "get": "games", "results": 335, "response": [ … ] } }</pre>`;
+}
+function outDdb(){
+  return `<div class="scroll"><table>
+    <thead><tr><th>pk</th><th>sk</th><th>Contenido</th></tr></thead>
+    <tbody>
+      <tr><td><code>GAME#13148</code></td><td>LATEST</td><td>Pre Season · Week 1 · 2024-08-09 23:00 UTC · Miami Dolphins 20 – 13 Atlanta Falcons · FT</td></tr>
+      <tr><td><code>GAME#…</code></td><td>LATEST</td><td>334 partidos más, uno por ítem</td></tr>
+      <tr><td><code>RUN#20261209-league-1</code></td><td>METADATA</td><td>status: RAW_READY → GLUE_STARTED · counts: games 335, teams 34, standings 32</td></tr>
+    </tbody></table></div>
+    <p class="hint">Consulta rápida sin Athena: el índice gsi1 con <code>LEAGUE#1#SEASON#2024</code> devuelve el calendario ordenado por fecha.</p>`;
+}
+function outGlue(){
+  return `<dl class="kv">
+    <dt>Job</dt><dd>e2-eq01-nfl-raw-to-curated</dd>
+    <dt>Motor</dt><dd>Glue 5.0 (Spark) · G.1X × 2 workers</dd>
+    <dt>Estado</dt><dd>SUCCEEDED en 65 s</dd>
+    <dt>Lee</dt><dd>los 3 JSON de la corrida (boto3)</dd>
+    <dt>Transforma</dt><dd>aplanado en Python con esquema explícito: 335 / 34 / 32 filas</dd>
+    <dt>Escribe</dt><dd>Parquet Snappy particionado en curated/</dd>
+    <dt>Reintentos</dt><dd>0 · timeout 10 min</dd>
+  </dl>
+  <p class="hint">Antes de escribir, el job borra la temporada anterior en curated/. Así un partido reprogramado a otro mes no queda duplicado.</p>`;
+}
+function outCurated(){
+  const rows = CURATED.map(([e, p, s]) => `├─ ${e}/league_id=1/season=2024/${p ? p + "/" : ""}part-00000….snappy.parquet  <span class="d">${s}</span>`);
+  rows[rows.length - 1] = rows[rows.length - 1].replace("├─", "└─");
+  return `<pre class="tree">curated/\n${rows.join("\n")}</pre>
+  <p class="hint">9 archivos, 97.9 KiB en total: el JSON de 331 KB queda en menos de un tercio. Athena registra las tablas en el Glue Catalog (<code>e2_eq01_nfl_analytics</code>).</p>`;
+}
+let qSel = 0;
+function outAthena(){
+  const tabs = ["01 · Bitácora Steelers","02 · Puntos por mes","03 · Conciliación"].map((t, i) =>
+    `<button class="qtab" role="tab" type="button" aria-selected="${i === qSel}" data-q="${i}">${t}</button>`).join("");
+  const meta = [["13,093 B","57.5 s"],["10,779 B","60.1 s"],["9,483 B","112.9 s"]][qSel];
+  let body = "";
+  if (qSel === 0) {
+    body = `<table><thead><tr><th>Etapa</th><th>Semana</th><th>Fecha</th><th>Rival</th><th class="n">Marcador</th><th>Res.</th></tr></thead><tbody>${
+      Q1.map(([st, w, d, v, o, pf, pa]) => `<tr class="${st === "Pre Season" ? "dim" : ""}"><td>${STAGE_ES[st]}</td><td>${w}</td><td>${d}</td><td>${v === "Local" ? "vs" : "@"} ${esc(o)}</td><td class="n">${pf}-${pa}</td><td><span class="pill ${pf > pa ? "G" : "P"}">${pf > pa ? "G" : "P"}</span></td></tr>`).join("")
+    }</tbody></table>`;
+  } else if (qSel === 1) {
+    body = `<table><thead><tr><th>Mes</th><th class="n">Partidos liga</th><th class="n">Prom. puntos</th><th class="n">Partidos PIT</th><th class="n">PIT a favor</th><th class="n">PIT en contra</th></tr></thead><tbody>${
+      Q2.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2].toFixed(1)}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td><td class="n">${r[5]}</td></tr>`).join("")
+    }</tbody></table>`;
+  } else {
+    body = `<table><thead><tr><th>División</th><th class="n">Pos.</th><th>Equipo</th><th class="n">Oficial</th><th class="n">Calculado</th><th class="n">Dif.</th></tr></thead><tbody>${
+      Q3.map(([c, div, pos, t, ow, ol, cw, cl]) => { const d = (ow - cw) + (ol - cl);
+        return `<tr class="${t === "Pittsburgh Steelers" ? "focus" : ""}"><td>${div}</td><td class="n">${pos}</td><td>${esc(t)}</td><td class="n">${ow}-${ol}</td><td class="n">${cw}-${cl}</td><td class="n ${d ? "diff" : ""}">${d}</td></tr>`; }).join("")
+    }</tbody></table>`;
+  }
+  const notes = [
+    "Los Steelers terminaron 10-7 y perdieron 14-28 en Wild Card ante Baltimore. Las filas grises son de pretemporada.",
+    "Promedio de puntos por partido en la liga y los puntos de los Steelers en cada mes. Febrero 2025 es el Super Bowl.",
+    "El récord de los Steelers calculado desde los partidos coincide con la tabla oficial. En otros equipos faltan de 1 a 4 partidos que la API no marcó como terminados."
+  ][qSel];
+  return `<div class="qtabs" role="tablist" aria-label="Consultas de Athena">${tabs}</div>
+    <p class="hint">SUCCEEDED · ${meta[0]} escaneados · ${meta[1]}. ${notes}</p>
+    <div class="scroll">${body}</div>`;
+}
+
+const STAGES = [
+  {k:"Scheduler", t:"EventBridge Scheduler", s:"cron diario 03:10 UTC", out:"Programa diario", sub:"EventBridge Scheduler", render:outScheduler,
+   log:[["d","$ ./scripts/trigger_pipeline.sh"],["","Invocando Lambda e2-eq01-nfl-ingest (payload {})"],["d","Scheduler hace lo mismo cada día a las 03:10 UTC"]]},
+  {k:"API-Sports", t:"Lambda → API-Sports", s:"games · teams · standings", out:"Respuestas de la API", sub:"v1.american-football.api-sports.io", render:outApi,
+   log:[["","[lambda] Inicio de ingesta run_id=20261209-league-1 league=1 season=2024"],["","[lambda] GET /games?league=1&season=2024 → 335 registros"],["","[lambda] GET /teams?league=1&season=2024 → 34 registros"],["","[lambda] GET /standings?league=1&season=2024 → 32 registros"]]},
+  {k:"S3 raw", t:"S3 raw/", s:"3 JSON · 331 KB", out:"Capa raw en S3", sub:"JSON original, sin modificar", render:outRaw,
+   log:[["","[lambda] PUT raw/…/entity=games/…/run_id=20261209-league-1.json (298,654 B)"],["","[lambda] PUT raw/…/entity=teams/… (11,404 B)"],["","[lambda] PUT raw/…/entity=standings/… (21,030 B)"]]},
+  {k:"DynamoDB", t:"DynamoDB", s:"335 partidos", out:"Vista operacional", sub:"tabla e2-eq01-nfl-operational", render:outDdb,
+   log:[["","[lambda] batch_write 335 ítems GAME#…/LATEST"],["","[lambda] RUN#20261209-league-1 status=RAW_READY"]]},
+  {k:"Glue", t:"AWS Glue", s:"Spark · 65 s", out:"Job de transformación", sub:"raw JSON → Parquet", render:outGlue,
+   log:[["","[lambda] StartJobRun e2-eq01-nfl-raw-to-curated → GLUE_STARTED"],["d","Esperando Glue job…"],["y","Glue state: RUNNING"],["y","Glue state: RUNNING"],["","[glue] [games] escritas 335 filas · [teams] 34 · [standings] 32"],["g","Glue state: SUCCEEDED (65 s)"]]},
+  {k:"S3 curated", t:"S3 curated/", s:"9 Parquet · 98 KB", out:"Capa curated en S3", sub:"Parquet Snappy, particiones Hive", render:outCurated,
+   log:[["","[glue] curated/games/league_id=1/season=2024/event_month=2024-08 … 2025-02 (7 archivos)"],["","[glue] curated/teams/… · curated/standings/…"],["g","Pipeline terminado. Ya puedes ejecutar run_athena_queries.py"]]},
+  {k:"Athena", t:"Athena", s:"3 consultas SQL", out:"Consultas SQL", sub:"workgroup e2-eq01-nfl-wg", render:outAthena,
+   log:[["d","$ python3 scripts/run_athena_queries.py"],["g","01_team_game_log.sql      SUCCEEDED  13,093 B  57.5 s"],["g","02_points_by_month.sql    SUCCEEDED  10,779 B  60.1 s"],["g","03_reconcile_standings.sql SUCCEEDED   9,483 B 112.9 s"],["","Evidencia guardada en evidencias/athena-query-metrics.md"]]}
+];
+
+/* ---------- Motor de la interfaz ---------- */
+const flow = document.getElementById("flow"), term = document.getElementById("term");
+const statusEl = document.getElementById("status");
+let done = STAGES.length, view = STAGES.length - 1, timer = null;
+
+flow.innerHTML = STAGES.map((s, i) => `<button class="stage" type="button" data-i="${i}" aria-pressed="false">
+  <span class="num">${String(i + 1).padStart(2, "0")}</span><b>${s.t}</b><small>${s.s}</small><span class="st"></span></button>`).join("");
+flow.addEventListener("click", e => { const b = e.target.closest(".stage"); if (!b) return; const i = +b.dataset.i; if (i < done) { view = i; paint(); } });
+
+function logHtml(upto){
+  let h = "";
+  for (let i = 0; i < upto; i++) for (const [c, l] of STAGES[i].log) h += `<span class="${c}">${esc(l)}</span>\n`;
+  return h || `<span class="d">Pulsa “Ejecutar pipeline” para iniciar la corrida.</span>`;
+}
+function paint(running){
+  [...flow.children].forEach((b, i) => {
+    b.dataset.s = i < done ? "done" : (running && i === done ? "run" : "idle");
+    b.querySelector(".st").textContent = i < done ? "Completado" : (running && i === done ? "En curso" : "Pendiente");
+    b.setAttribute("aria-pressed", String(i === view && i < done));
+  });
+  term.innerHTML = logHtml(done);
+  term.scrollTop = term.scrollHeight;
+  const body = document.getElementById("outbody");
+  if (view >= 0 && view < done) {
+    const s = STAGES[view];
+    document.getElementById("outtitle").textContent = s.out;
+    document.getElementById("outsub").textContent = s.sub;
+    body.innerHTML = s.render();
+  } else {
+    document.getElementById("outtitle").textContent = "Sin resultados todavía";
+    document.getElementById("outsub").textContent = "";
+    body.innerHTML = `<p class="hint">Cada etapa mostrará aquí lo que produjo: archivos en S3, ítems de DynamoDB, el job de Glue y los resultados de Athena.</p>`;
+  }
+  document.getElementById("next").disabled = done >= STAGES.length;
+}
+document.getElementById("outbody").addEventListener("click", e => {
+  const t = e.target.closest(".qtab"); if (!t) return; qSel = +t.dataset.q; paint();
+});
+function stepOnce(){
+  if (done >= STAGES.length) return false;
+  done++; view = done - 1; paint(done < STAGES.length && !!timer);
+  statusEl.textContent = done >= STAGES.length ? "Corrida completa: 7 de 7 etapas." : `Etapa ${done} de 7 completada.`;
+  return done < STAGES.length;
+}
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+document.getElementById("run").addEventListener("click", () => {
+  clearInterval(timer); done = 0; view = -1; timer = 1; paint(true);
+  statusEl.textContent = "Ejecutando…";
+  timer = setInterval(() => { if (!stepOnce()) { clearInterval(timer); timer = null; paint(); } }, reduce ? 300 : 1300);
+});
+document.getElementById("next").addEventListener("click", () => { clearInterval(timer); timer = null; stepOnce(); });
+document.getElementById("reset").addEventListener("click", () => {
+  clearInterval(timer); timer = null; done = 0; view = -1; paint(); statusEl.textContent = "Listo para ejecutar.";
+});
+paint();
+
+/* ---------- Diagrama de arquitectura ---------- */
+const NODES = {
+  sch:{x:20,y:150,t:"EventBridge Scheduler",s:"cron 03:10 UTC",
+    tf:"aws_scheduler_schedule.daily_ingestion",cfg:["cron(10 3 * * ? *) en UTC","3 reintentos, 1 h máximo","Se puede pausar con enable_schedule"],iam:"Rol scheduler: lambda:InvokeFunction y sqs:SendMessage a la DLQ"},
+  api:{x:200,y:20,t:"API-Sports",s:"American Football v1",
+    tf:"Servicio externo",cfg:["Liga 1 (NFL), temporada 2024","Plan gratuito: 100 solicitudes/día, temporadas 2022–2024","Header x-apisports-key"],iam:"La key va como variable cifrada de la Lambda (TF_VAR_api_key)"},
+  lam:{x:200,y:150,t:"Lambda ingest",s:"Python 3.12 · arm64",
+    tf:"aws_lambda_function.ingest",cfg:["512 MB, timeout 300 s, concurrencia 1","3 intentos HTTP con backoff y corte por tiempo","Sin reintentos asíncronos propios (los da Scheduler)"],iam:"s3:PutObject en raw/*, DynamoDB de la tabla, glue:StartJobRun/GetJobRuns, logs propios"},
+  raw:{x:380,y:150,t:"S3 raw/",s:"JSON original",
+    tf:"aws_s3_bucket.data_lake",cfg:["Una fotografía por día y endpoint","IA a 30 días, Glacier a 90, borrado a 365","Versionado y SSE-S3"],iam:"La escriben Lambda y data-engineer; analyst no la ve"},
+  ddb:{x:200,y:290,t:"DynamoDB",s:"vista operacional",
+    tf:"aws_dynamodb_table.operational",cfg:["Bajo demanda, pk/sk + gsi1","GAME#id y RUN#id","TTL en expires_at"],iam:"Lambda: PutItem, BatchWriteItem, UpdateItem"},
+  glue:{x:560,y:150,t:"AWS Glue",s:"Spark 5.0 · 2 DPU",
+    tf:"aws_glue_job.raw_to_curated",cfg:["G.1X × 2, timeout 10 min, 0 reintentos","Aplanado en Python + esquema explícito","Logs continuos en CloudWatch"],iam:"Rol Glue: lectura/escritura en el bucket del proyecto + AWSGlueServiceRole"},
+  dlq:{x:20,y:290,t:"SQS DLQ",s:"invocaciones fallidas",
+    tf:"aws_sqs_queue.scheduler_dlq",cfg:["Retención de 14 días","Recibe lo que Scheduler no pudo entregar"],iam:"Solo el rol de Scheduler envía"},
+  cur:{x:740,y:150,t:"S3 curated/",s:"Parquet particionado",
+    tf:"aws_s3_bucket.data_lake (prefijo curated/)",cfg:["league_id / season / event_month","Snappy, 9 archivos, 98 KB","IA a 90 días, Glacier a 365"],iam:"Escribe Glue; analyst lee por Athena"},
+  cat:{x:740,y:290,t:"Glue Data Catalog",s:"3 tablas",
+    tf:"aws_glue_catalog_table.games / teams / standings",cfg:["Partition projection (sin crawlers)","Columnas = SCHEMAS del job (probado)"],iam:"analyst: glue:GetTable/GetPartitions"},
+  ath:{x:740,y:20,t:"Athena",s:"workgroup e2-eq01-nfl-wg",
+    tf:"aws_athena_workgroup.analytics",cfg:["Engine v3, límite 100 MiB por consulta","3 consultas guardadas (named queries)","Resultados en athena-results/ (7 días)"],iam:"analyst: StartQueryExecution en el workgroup"}
+};
+const W = 140, H = 56;
+const EDGES = [
+  ["sch","lam","main","invoca"],["lam","api","","HTTPS"],["lam","raw","main","PutObject"],["lam","ddb","","BatchWrite"],
+  ["lam","glue","","StartJobRun"],["raw","glue","main","lee JSON"],["glue","cur","main","Parquet"],["sch","dlq","","fallos"],
+  ["cur","cat","","esquema"],["cat","ath","",""],["cur","ath","main","SQL"]
+];
+function anchor(a, b){
+  const A = NODES[a], B = NODES[b], ax = A.x + W/2, ay = A.y + H/2, bx = B.x + W/2, by = B.y + H/2;
+  if (Math.abs(ay - by) < 5) return [ax < bx ? A.x + W : A.x, ay, ax < bx ? B.x : B.x + W, by];
+  if (Math.abs(ax - bx) < 5) return [ax, ay < by ? A.y + H : A.y, bx, ay < by ? B.y : B.y + H];
+  return [ax < bx ? A.x + W : A.x, ay, bx, ay < by ? B.y : B.y + H];
+}
+(function drawArch(){
+  const svg = document.getElementById("arch");
+  let s = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+    <marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--gold)"/></marker></defs>`;
+  for (const [a, b, cls, label] of EDGES) {
+    const [x1, y1, x2, y2] = anchor(a, b);
+    const d = (x1 === x2 || y1 === y2) ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} L${x2},${y1} L${x2},${y2}`;
+    s += `<path class="edge ${cls}" d="${d}" marker-end="url(#${cls ? "ahm" : "ah"})"/>`;
+    if (label) {
+      const lx = (x1 === x2) ? x1 + 6 : (x1 + (x1 === x2 ? x1 : x2)) / 2;
+      const ly = (x1 === x2) ? (y1 + y2) / 2 + 3 : (y1 === y2 ? y1 - 6 : y1 - 6);
+      s += `<text class="elabel" x="${lx}" y="${ly}" text-anchor="${x1 === x2 ? "start" : "middle"}">${label}</text>`;
+    }
+  }
+  for (const [id, n] of Object.entries(NODES)) {
+    s += `<g class="node" data-id="${id}" tabindex="0" role="button" aria-label="${esc(n.t)}">
+      <rect x="${n.x}" y="${n.y}" width="${W}" height="${H}" rx="3"/>
+      <text x="${n.x + 12}" y="${n.y + 23}" font-size="13" font-weight="600">${esc(n.t)}</text>
+      <text class="sub" x="${n.x + 12}" y="${n.y + 41}">${esc(n.s)}</text></g>`;
+  }
+  svg.innerHTML = s;
+  const pick = id => {
+    svg.querySelectorAll(".node").forEach(g => g.classList.toggle("sel", g.dataset.id === id));
+    const n = NODES[id];
+    document.getElementById("detail").innerHTML = `<div class="eyebrow">Servicio</div><h3>${esc(n.t)}</h3>
+      <div><div class="eyebrow" style="margin-bottom:4px">Recurso Terraform</div><code>${esc(n.tf)}</code></div>
+      <div><div class="eyebrow" style="margin-bottom:4px">Configuración</div><ul>${n.cfg.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
+      <div><div class="eyebrow" style="margin-bottom:4px">Permisos</div><p style="font-size:.86rem">${esc(n.iam)}</p></div>`;
+  };
+  svg.addEventListener("click", e => { const g = e.target.closest(".node"); if (g) pick(g.dataset.id); });
+  svg.addEventListener("keydown", e => { const g = e.target.closest(".node"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(g.dataset.id); } });
+  pick("glue");
+})();
+
+/* ---------- Pipeline detallado ---------- */
+const DETAIL = [
+  ["Programar","EventBridge Scheduler dispara la Lambda cada día a las 03:10 UTC. Si la invocación falla, reintenta 3 veces y luego envía el evento a la cola SQS DLQ.",
+    ["Cron con zona UTC","Sin ventana flexible","Se pausa sin borrar"],["Invocación diaria","Corrida manual con trigger_pipeline.sh"]],
+  ["Ingerir","La Lambda pide games, teams y standings de la NFL 2024 a API-Sports. Primero descarga todo y después escribe, para no dejar fotografías incompletas.",
+    ["3 intentos HTTP con backoff","Corta reintentos si se acaba el tiempo","Si el plan rechaza la temporada, falla tras 1 solicitud"],["335 partidos, 34 equipos, 32 posiciones","3 solicitudes de 100 diarias"]],
+  ["Guardar raw","Cada respuesta se guarda sin modificar en S3 raw/, junto con metadatos (run_id, fecha, temporada y límite de la API restante).",
+    ["Ruta determinista por día: los reintentos sobrescriben","JSON UTF-8"],["3 objetos, 331 KB"]],
+  ["Vista operacional","La Lambda escribe cada partido en DynamoDB y un registro de control de la corrida, que pasa por RAW_READY, GLUE_STARTED o FAILED.",
+    ["BatchWrite con sobrescritura","TTL de 400 días en partidos"],["335 ítems GAME#","1 ítem RUN#"]],
+  ["Transformar","Glue lee los 3 JSON de la corrida, los aplana en Python con un esquema fijo, borra la temporada previa y escribe Parquet.",
+    ["Glue 5.0, G.1X × 2","Sin inferencia de esquema","Traceback completo si falla"],["SUCCEEDED en 65 s","335 / 34 / 32 filas"]],
+  ["Publicar curated","Los Parquet quedan particionados por liga, temporada y mes. El Glue Catalog los expone como tablas con partition projection.",
+    ["Snappy","Particiones Hive","Catálogo = esquema probado"],["9 archivos, 98 KB"]],
+  ["Consultar","Athena ejecuta las 3 consultas SQL en un workgroup con límite de bytes. run_athena_queries.py guarda resultados y métricas.",
+    ["Engine v3","Límite de 100 MiB por consulta","Filtro por particiones"],["3 de 3 SUCCEEDED","9–13 KB escaneados"]]
+];
+document.getElementById("steps").innerHTML = DETAIL.map(([t, d, cfg, res], i) => `<div class="step">
+  <div class="k">${String(i + 1).padStart(2, "0")}</div>
+  <div><h3>${t}</h3><p>${d}</p></div>
+  <div><div class="lbl">Configuración</div><ul>${cfg.map(c => `<li>${c}</li>`).join("")}</ul></div>
+  <div><div class="lbl">Resultado real</div><ul>${res.map(c => `<li>${c}</li>`).join("")}</ul></div></div>`).join("");
+</script>
