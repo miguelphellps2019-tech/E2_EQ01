@@ -92,56 +92,35 @@ tr.dim td{color:var(--muted)}
 .diff{color:var(--bad);font-weight:600}
 
 /* Arquitectura */
-.arch{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:16px;align-items:start}
-.diagram{background:var(--surface);border:1px solid var(--line);padding:10px;overflow-x:auto}
-.diagram svg{display:block;width:100%;min-width:720px;height:auto}
+.arch{display:grid;gap:14px}
+.diagram{background:var(--surface);border:1px solid var(--line);padding:14px;overflow-x:auto}
+.diagram svg{display:block;width:100%;min-width:900px;height:auto}
 .node{cursor:pointer}
-.node rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.node rect{fill:var(--surface);stroke:var(--line);stroke-width:1.8}
 .node:hover rect,.node:focus rect{stroke:var(--gold)}
-.node.sel rect{fill:var(--gold-soft);stroke:var(--gold);stroke-width:2}
+.node.sel rect{fill:var(--gold-soft);stroke:var(--gold);stroke-width:2.6}
 .node:focus{outline:none}
 .node text{fill:var(--fg);font-family:Inter,system-ui,sans-serif}
-.node text.sub{fill:var(--muted);font-size:10.5px}
-.edge{stroke:var(--muted);stroke-width:1.4;fill:none}
-.edge.main{stroke:var(--gold);stroke-width:2.2}
-.elabel{fill:var(--muted);font-size:10px;font-family:"JetBrains Mono",monospace}
-.detail{background:var(--surface);border:1px solid var(--line);padding:16px;display:grid;gap:10px;min-width:0}
+.node text.sub{fill:var(--muted);font-size:13.5px}
+.edge{stroke:var(--muted);stroke-width:1.8;fill:none}
+.edge.main{stroke:var(--gold);stroke-width:3}
+.elabel{fill:var(--muted);font-size:13px;font-family:"JetBrains Mono",monospace}
+.legend{display:flex;flex-wrap:wrap;gap:18px;font-size:.82rem;color:var(--muted)}
+.legend i{display:inline-block;width:22px;height:3px;vertical-align:middle;margin-right:6px}
+.detail{background:var(--surface);border:1px solid var(--line);padding:16px 18px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr) minmax(0,4fr) minmax(0,4fr);gap:20px;min-width:0}
 .detail ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.86rem}
-
-/* Pipeline detallado */
-.steps{display:grid;gap:0;border:1px solid var(--line);background:var(--surface)}
-.step{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px;border-bottom:1px solid var(--line)}
-.step:last-child{border-bottom:0}
-.step .k{font-family:var(--display);font-size:2rem;color:var(--gold);line-height:1}
-.step h3{margin-bottom:4px}
-.step p,.step li{font-size:.86rem}
-.step ul{margin:0;padding-left:16px;display:grid;gap:2px}
-.step .lbl{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px}
-
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.panel{background:var(--surface);border:1px solid var(--line);padding:16px;display:grid;gap:10px;align-content:start;min-width:0}
-.band.alt .panel{background:var(--bg)}
-.panel p,.panel li{font-size:.86rem}
-.panel ul{margin:0;padding-left:18px;display:grid;gap:4px}
-.lesson{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
-.lesson:last-child{border-bottom:0}
-.lesson b{font-size:.92rem}
-.lesson p{font-size:.84rem;color:var(--muted)}
-.cmd{background:var(--term-bg);color:var(--term-fg);font-family:var(--mono);font-size:.8rem;line-height:1.7;padding:14px;margin:0;overflow-x:auto;white-space:pre}
-.cmd .d{color:var(--term-dim)}
+.detail p{font-size:.86rem}
+.detail code{overflow-wrap:anywhere}
 footer{padding-block:28px;color:var(--muted);font-size:.8rem}
 
 @media (max-width:980px){
   .flow{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .console,.arch{grid-template-columns:minmax(0,1fr)}
-  .step{grid-template-columns:44px minmax(0,1fr)}
-  .step > div:nth-child(n+3){grid-column:2}
-  .grid3{grid-template-columns:minmax(0,1fr)}
+  .console{grid-template-columns:minmax(0,1fr)}
+  .detail{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:640px){
   .flow{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .grid2{grid-template-columns:minmax(0,1fr)}
+  .detail{grid-template-columns:minmax(0,1fr)}
   .term{height:300px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -190,190 +169,10 @@ footer{padding-block:28px;color:var(--muted);font-size:.8rem}
       <p class="lead">La línea dorada es el camino del dato. Selecciona un servicio para ver su recurso de Terraform, su configuración y sus permisos.</p>
     </div>
     <div class="arch">
-      <div class="diagram"><svg id="arch" viewBox="0 0 900 380" role="group" aria-label="Diagrama de arquitectura del lago de datos"></svg></div>
+      <div class="legend"><span><i style="background:var(--gold)"></i>Camino del dato</span><span><i style="background:var(--muted)"></i>Control, registro y consultas auxiliares</span></div>
+      <div class="diagram"><svg id="arch" viewBox="0 0 1340 510" role="group" aria-label="Diagrama de arquitectura del lago de datos"></svg></div>
       <div class="detail" id="detail" aria-live="polite"></div>
     </div>
-  </div>
-</section>
-
-<!-- 3. Pipeline -->
-<section class="band">
-  <div class="wrap">
-    <div class="sechead">
-      <div class="eyebrow">3 · Pipeline</div>
-      <h2>Qué hace cada etapa</h2>
-      <p class="lead">Cada etapa deja un resultado que se puede revisar por separado. Si una falla, las anteriores no se pierden: el JSON original en <code>raw/</code> permite reprocesar sin volver a gastar cuota de la API.</p>
-    </div>
-    <div class="steps" id="steps"></div>
-  </div>
-</section>
-
-<!-- 4. Datos -->
-<section class="band alt">
-  <div class="wrap">
-    <div class="sechead">
-      <div class="eyebrow">4 · Estructura de los datos</div>
-      <h2>Capas del lago, tablas y ciclo de vida</h2>
-    </div>
-    <div class="grid2">
-      <div class="panel">
-        <h3>Bucket S3 (un solo bucket por proyecto)</h3>
-<pre class="tree">s3://e2-eq01-nfl-&lt;cuenta&gt;-&lt;sufijo&gt;/
-├─ raw/source=api_sports/entity=&lt;games|teams|standings&gt;/
-│    ingestion_date=YYYY-MM-DD/run_id=&lt;id&gt;.json   <span class="d">JSON original + metadatos</span>
-├─ curated/games/league_id=1/season=2024/event_month=YYYY-MM/*.parquet
-├─ curated/teams/league_id=1/season=2024/*.parquet
-├─ curated/standings/league_id=1/season=2024/*.parquet
-├─ glue-assets/raw_to_curated.py                  <span class="d">script del job</span>
-├─ glue-temp/                                     <span class="d">temporales de Glue</span>
-└─ athena-results/                                <span class="d">salidas de consultas</span></pre>
-        <p class="lead">Cifrado SSE-S3, acceso público bloqueado, versionado activo y una política que exige HTTPS.</p>
-      </div>
-      <div class="panel">
-        <h3>Ciclo de vida automático</h3>
-        <div class="scroll"><table>
-          <thead><tr><th>Prefijo</th><th class="n">IA</th><th class="n">Glacier</th><th class="n">Borrado</th></tr></thead>
-          <tbody>
-            <tr><td><code>raw/</code></td><td class="n">30 días</td><td class="n">90 días</td><td class="n">365 días</td></tr>
-            <tr><td><code>curated/</code></td><td class="n">90 días</td><td class="n">365 días</td><td class="n">730 días</td></tr>
-            <tr><td><code>athena-results/</code></td><td class="n">—</td><td class="n">—</td><td class="n">7 días</td></tr>
-            <tr><td><code>glue-temp/</code></td><td class="n">—</td><td class="n">—</td><td class="n">7 días</td></tr>
-          </tbody>
-        </table></div>
-        <p class="lead">Las versiones anteriores se borran a los 7–30 días, los <i>delete markers</i> huérfanos se limpian solos y las cargas multiparte incompletas se abortan a los 7 días.</p>
-      </div>
-    </div>
-    <div class="grid3">
-      <div class="panel">
-        <h3>Tabla <code>games</code></h3>
-        <p class="lead">Un partido por fila. Particiones: <code>league_id</code>, <code>season</code>, <code>event_month</code>.</p>
-        <p class="mono" style="font-size:.76rem;line-height:1.7">game_id · stage · week · kickoff · venue_name · venue_city · status_short · status_long · league_name · home_team_id · home_team_name · away_team_id · away_team_name · home_q1..q4 · home_overtime · home_points · away_q1..q4 · away_overtime · away_points · run_id · ingested_at · source_file</p>
-      </div>
-      <div class="panel">
-        <h3>Tabla <code>standings</code></h3>
-        <p class="lead">La tabla oficial por equipo. Particiones: <code>league_id</code>, <code>season</code>.</p>
-        <p class="mono" style="font-size:.76rem;line-height:1.7">position · team_id · team_name · conference · division · won · lost · ties · points_for · points_against · points_difference · record_home · record_road · record_conference · record_division · streak · run_id · ingested_at · source_file</p>
-      </div>
-      <div class="panel">
-        <h3>Tabla <code>teams</code> y DynamoDB</h3>
-        <p class="lead"><code>teams</code>: team_id, nombre, código, ciudad, coach, owner, estadio, año de fundación y logo.</p>
-        <p class="lead">DynamoDB <code>e2-eq01-nfl-operational</code> (bajo demanda): <code>pk</code>/<code>sk</code> = <code>GAME#id</code>/<code>LATEST</code> y <code>RUN#id</code>/<code>METADATA</code>. El índice <code>gsi1</code> lista los partidos de una temporada por fecha. Los partidos expiran por TTL (<code>expires_at</code>) a los 400 días y las corridas a los 30.</p>
-      </div>
-    </div>
-    <p class="lead">El catálogo usa <i>partition projection</i>: Athena calcula las particiones a partir del filtro, sin crawlers ni <code>MSCK REPAIR</code>. Una prueba automática verifica que las columnas y tipos que escribe Glue coinciden exactamente con los de <code>catalog.tf</code>.</p>
-  </div>
-</section>
-
-<!-- 5. Repositorio -->
-<section class="band">
-  <div class="wrap">
-    <div class="sechead">
-      <div class="eyebrow">5 · Estructura del proyecto</div>
-      <h2>El repositorio</h2>
-      <p class="lead">Rama <code>feat/nfl-steelers</code> de <code>miguelphellps2019-tech/E2_EQ01</code>.</p>
-    </div>
-    <div class="grid2">
-      <div class="panel" style="overflow-x:auto">
-<pre class="tree">E2_EQ01/
-├─ infrastructure/terraform/   <span class="d">toda la infraestructura</span>
-│  ├─ versions.tf              <span class="d">proveedores y nombres</span>
-│  ├─ variables.tf             <span class="d">región, temporada 2022–2024, equipo</span>
-│  ├─ storage.tf               <span class="d">bucket, cifrado, lifecycle</span>
-│  ├─ compute.tf               <span class="d">Lambda, Glue, Scheduler, SQS, logs</span>
-│  ├─ dynamodb.tf              <span class="d">tabla operacional</span>
-│  ├─ catalog.tf               <span class="d">base y tablas del Glue Catalog</span>
-│  ├─ athena.tf                <span class="d">workgroup y consultas guardadas</span>
-│  ├─ iam.tf                   <span class="d">roles de servicio</span>
-│  ├─ access_roles.tf          <span class="d">4 roles humanos</span>
-│  └─ terraform.tfvars         <span class="d">us-east-2, season = 2024</span>
-├─ src/
-│  ├─ lambda_ingest/app.py     <span class="d">ingesta API → S3 + DynamoDB</span>
-│  └─ glue/raw_to_curated.py   <span class="d">JSON → Parquet</span>
-├─ athena/queries/             <span class="d">01, 02, 03 (.sql)</span>
-├─ scripts/
-│  ├─ cloudshell_setup.sh      <span class="d">instala Terraform y boto3</span>
-│  ├─ deploy.sh / destroy.sh   <span class="d">crear / borrar todo</span>
-│  ├─ trigger_pipeline.sh      <span class="d">corre Lambda y espera a Glue</span>
-│  ├─ run_athena_queries.py    <span class="d">consultas + métricas</span>
-│  └─ collect_evidence.sh      <span class="d">configuración real de AWS</span>
-├─ tests/                      <span class="d">29 pruebas con pytest + moto</span>
-├─ docs/                       <span class="d">guía, arquitectura, costos, ADR</span>
-└─ evidencias/nfl_2024/        <span class="d">resultados reales de Athena</span></pre>
-      </div>
-      <div class="panel">
-        <h3>Pruebas locales, sin AWS ni API key</h3>
-        <ul>
-          <li><b>Simulación de la ingesta</b> con <code>moto</code>: S3, DynamoDB y Glue falsos, y la API simulada con datos de ejemplo.</li>
-          <li><b>Transformación de Glue</b> en Python puro: marcadores, tiempo extra, partidos no jugados, duplicados y campos faltantes.</li>
-          <li><b>Contrato de esquema</b>: columnas y tipos de Glue contra el catálogo de Athena.</li>
-          <li><b>Plantillas SQL</b>: que se rendericen y escapen bien el nombre del equipo.</li>
-          <li><b>Casos de error</b>: temporada fuera del plan, cuota agotada, Glue ya en ejecución y Lambda sin tiempo.</li>
-        </ul>
-<pre class="cmd"><span class="d"># en la PC</span>
-pip install -r requirements-dev.txt
-pytest -q           <span class="d"># 29 passed</span></pre>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 6. Operación -->
-<section class="band alt">
-  <div class="wrap">
-    <div class="sechead">
-      <div class="eyebrow">6 · Seguridad, costos y lecciones</div>
-      <h2>Lo que se aprendió al desplegarlo</h2>
-    </div>
-    <div class="grid3">
-      <div class="panel">
-        <h3>Roles de acceso</h3>
-        <ul>
-          <li><b>data-engineer</b>: opera Lambda y Glue y escribe en el lago. No puede leer la API key.</li>
-          <li><b>analyst</b>: consulta <code>curated/</code> con Athena. No ve <code>raw/</code>.</li>
-          <li><b>data-owner</b>: revisa retención, cifrado y políticas.</li>
-          <li><b>security-auditor</b>: solo lectura de logs, IAM y configuración.</li>
-        </ul>
-        <p class="lead">Cada servicio tiene su propio rol con permisos mínimos. El de Glue tiene acceso solo al bucket del proyecto.</p>
-      </div>
-      <div class="panel">
-        <h3>Costo de una corrida</h3>
-        <div class="scroll"><table>
-          <tbody>
-            <tr><td>Glue (2 DPU × 65 s)</td><td class="n">≈ USD 0.016</td></tr>
-            <tr><td>Athena (3 consultas, mínimo 10 MB c/u)</td><td class="n">USD 0.00015</td></tr>
-            <tr><td>Lambda, S3, DynamoDB</td><td class="n">&lt; USD 0.001</td></tr>
-            <tr><td><b>Total aproximado</b></td><td class="n"><b>≈ USD 0.02</b></td></tr>
-          </tbody>
-        </table></div>
-        <p class="lead">Estimación a precios públicos de us-east-2. Glue es casi todo el costo. El límite de Athena por consulta es de 100 MiB, y las consultas reales leyeron 9–13 KB.</p>
-      </div>
-      <div class="panel">
-        <h3>Problemas resueltos</h3>
-        <div class="lesson"><b>SCP niega us-east-1</b><p>La cuenta del curso bloquea S3, DynamoDB, Glue y SQS en us-east-1. Todo se despliega en us-east-2, y Terraform rechaza us-east-1.</p></div>
-        <div class="lesson"><b>SSM bloqueado</b><p>Como <code>ssm:PutParameter</code> está negado, la API key va como variable cifrada de la Lambda y se escribe sin mostrarse al desplegar.</p></div>
-        <div class="lesson"><b>Plan gratuito: solo 2022–2024</b><p>La API rechaza 2025 y 2026, así que el proyecto fija la temporada 2024.</p></div>
-        <div class="lesson"><b>Glue sin permiso en <code>curated_$folder$</code></b><p>Spark escribe un marcador fuera de <code>curated/*</code>. El rol se amplió a todo el bucket del proyecto, y la corrida siguiente terminó en SUCCEEDED.</p></div>
-        <div class="lesson"><b>CloudShell con 1 GB</b><p>Los proveedores de Terraform se guardan en <code>/tmp</code> y solo se instala boto3.</p></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 7. Ponerlo en marcha -->
-<section class="band">
-  <div class="wrap">
-    <div class="sechead">
-      <div class="eyebrow">7 · Ponerlo en marcha</div>
-      <h2>De cero a resultados en AWS CloudShell</h2>
-    </div>
-<pre class="cmd">git clone -b feat/nfl-steelers https://github.com/miguelphellps2019-tech/E2_EQ01.git E2_EQ01_nfl
-cd E2_EQ01_nfl
-bash scripts/cloudshell_setup.sh &amp;&amp; source ~/.bashrc   <span class="d"># Terraform + boto3</span>
-./scripts/deploy.sh                 <span class="d"># pide la API key sin mostrarla; escribe "yes"</span>
-./scripts/trigger_pipeline.sh       <span class="d"># Lambda → S3 → DynamoDB → Glue (espera a SUCCEEDED)</span>
-python3 scripts/run_athena_queries.py
-./scripts/collect_evidence.sh       <span class="d"># configuración real para la entrega</span>
-./scripts/destroy.sh                <span class="d"># al terminar, borra todo</span></pre>
   </div>
 </section>
 
@@ -605,93 +404,74 @@ paint();
 
 /* ---------- Diagrama de arquitectura ---------- */
 const NODES = {
-  sch:{x:20,y:150,t:"EventBridge Scheduler",s:"cron 03:10 UTC",
+  sch:{x:20,y:213,t:"EventBridge",s:"Scheduler · 03:10 UTC",
     tf:"aws_scheduler_schedule.daily_ingestion",cfg:["cron(10 3 * * ? *) en UTC","3 reintentos, 1 h máximo","Se puede pausar con enable_schedule"],iam:"Rol scheduler: lambda:InvokeFunction y sqs:SendMessage a la DLQ"},
-  api:{x:200,y:20,t:"API-Sports",s:"American Football v1",
+  api:{x:290,y:20,t:"API-Sports",s:"American Football v1",
     tf:"Servicio externo",cfg:["Liga 1 (NFL), temporada 2024","Plan gratuito: 100 solicitudes/día, temporadas 2022–2024","Header x-apisports-key"],iam:"La key va como variable cifrada de la Lambda (TF_VAR_api_key)"},
-  lam:{x:200,y:150,t:"Lambda ingest",s:"Python 3.12 · arm64",
+  lam:{x:290,y:213,t:"Lambda ingest",s:"Python 3.12 · arm64",
     tf:"aws_lambda_function.ingest",cfg:["512 MB, timeout 300 s, concurrencia 1","3 intentos HTTP con backoff y corte por tiempo","Sin reintentos asíncronos propios (los da Scheduler)"],iam:"s3:PutObject en raw/*, DynamoDB de la tabla, glue:StartJobRun/GetJobRuns, logs propios"},
-  raw:{x:380,y:150,t:"S3 raw/",s:"JSON original",
+  raw:{x:560,y:213,t:"S3 raw/",s:"JSON original",
     tf:"aws_s3_bucket.data_lake",cfg:["Una fotografía por día y endpoint","IA a 30 días, Glacier a 90, borrado a 365","Versionado y SSE-S3"],iam:"La escriben Lambda y data-engineer; analyst no la ve"},
-  ddb:{x:200,y:290,t:"DynamoDB",s:"vista operacional",
+  ddb:{x:290,y:406,t:"DynamoDB",s:"vista operacional",
     tf:"aws_dynamodb_table.operational",cfg:["Bajo demanda, pk/sk + gsi1","GAME#id y RUN#id","TTL en expires_at"],iam:"Lambda: PutItem, BatchWriteItem, UpdateItem"},
-  glue:{x:560,y:150,t:"AWS Glue",s:"Spark 5.0 · 2 DPU",
+  glue:{x:830,y:213,t:"AWS Glue",s:"Spark 5.0 · 2 DPU",
     tf:"aws_glue_job.raw_to_curated",cfg:["G.1X × 2, timeout 10 min, 0 reintentos","Aplanado en Python + esquema explícito","Logs continuos en CloudWatch"],iam:"Rol Glue: lectura/escritura en el bucket del proyecto + AWSGlueServiceRole"},
-  dlq:{x:20,y:290,t:"SQS DLQ",s:"invocaciones fallidas",
+  dlq:{x:20,y:406,t:"SQS DLQ",s:"invocaciones fallidas",
     tf:"aws_sqs_queue.scheduler_dlq",cfg:["Retención de 14 días","Recibe lo que Scheduler no pudo entregar"],iam:"Solo el rol de Scheduler envía"},
-  cur:{x:740,y:150,t:"S3 curated/",s:"Parquet particionado",
+  cur:{x:1100,y:213,t:"S3 curated/",s:"Parquet particionado",
     tf:"aws_s3_bucket.data_lake (prefijo curated/)",cfg:["league_id / season / event_month","Snappy, 9 archivos, 98 KB","IA a 90 días, Glacier a 365"],iam:"Escribe Glue; analyst lee por Athena"},
-  cat:{x:740,y:290,t:"Glue Data Catalog",s:"3 tablas",
+  cat:{x:1100,y:406,t:"Glue Data Catalog",s:"3 tablas",
     tf:"aws_glue_catalog_table.games / teams / standings",cfg:["Partition projection (sin crawlers)","Columnas = SCHEMAS del job (probado)"],iam:"analyst: glue:GetTable/GetPartitions"},
-  ath:{x:740,y:20,t:"Athena",s:"workgroup e2-eq01-nfl-wg",
+  ath:{x:1100,y:20,t:"Athena",s:"SQL · e2-eq01-nfl-wg",
     tf:"aws_athena_workgroup.analytics",cfg:["Engine v3, límite 100 MiB por consulta","3 consultas guardadas (named queries)","Resultados en athena-results/ (7 días)"],iam:"analyst: StartQueryExecution en el workgroup"}
 };
-const W = 140, H = 56;
+const W = 190, H = 84;
+// [origen, destino, clase, etiqueta, ruta opcional]
 const EDGES = [
-  ["sch","lam","main","invoca"],["lam","api","","HTTPS"],["lam","raw","main","PutObject"],["lam","ddb","","BatchWrite"],
-  ["lam","glue","","StartJobRun"],["raw","glue","main","lee JSON"],["glue","cur","main","Parquet"],["sch","dlq","","fallos"],
-  ["cur","cat","","esquema"],["cat","ath","",""],["cur","ath","main","SQL"]
+  ["sch","lam","main","invoca"],["lam","api","","HTTPS"],["lam","raw","main","PutObject"],["lam","ddb","","BatchWrite",null,[377,360,"end"]],
+  ["raw","glue","main","lee JSON"],["glue","cur","main","Parquet"],["sch","dlq","","fallos"],
+  ["cur","cat","","esquema"],["cur","ath","main","SQL"],
+  // Rutas que rodean nodos para no cruzarlos.
+  ["lam","glue","","StartJobRun",[[440,297],[440,350],[925,350],[925,297]],[682,342]],
+  ["cat","ath","","",[[1290,448],[1318,448],[1318,62],[1290,62]]]
 ];
 function anchor(a, b){
   const A = NODES[a], B = NODES[b], ax = A.x + W/2, ay = A.y + H/2, bx = B.x + W/2, by = B.y + H/2;
-  if (Math.abs(ay - by) < 5) return [ax < bx ? A.x + W : A.x, ay, ax < bx ? B.x : B.x + W, by];
-  if (Math.abs(ax - bx) < 5) return [ax, ay < by ? A.y + H : A.y, bx, ay < by ? B.y : B.y + H];
-  return [ax < bx ? A.x + W : A.x, ay, bx, ay < by ? B.y : B.y + H];
+  if (Math.abs(ay - by) < 5) return [[ax < bx ? A.x + W : A.x, ay], [ax < bx ? B.x : B.x + W, by]];
+  return [[ax, ay < by ? A.y + H : A.y], [bx, ay < by ? B.y : B.y + H]];
 }
 (function drawArch(){
   const svg = document.getElementById("arch");
-  let s = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
-    <marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--gold)"/></marker></defs>`;
-  for (const [a, b, cls, label] of EDGES) {
-    const [x1, y1, x2, y2] = anchor(a, b);
-    const d = (x1 === x2 || y1 === y2) ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} L${x2},${y1} L${x2},${y2}`;
-    s += `<path class="edge ${cls}" d="${d}" marker-end="url(#${cls ? "ahm" : "ah"})"/>`;
-    if (label) {
-      const lx = (x1 === x2) ? x1 + 6 : (x1 + (x1 === x2 ? x1 : x2)) / 2;
-      const ly = (x1 === x2) ? (y1 + y2) / 2 + 3 : (y1 === y2 ? y1 - 6 : y1 - 6);
-      s += `<text class="elabel" x="${lx}" y="${ly}" text-anchor="${x1 === x2 ? "start" : "middle"}">${label}</text>`;
-    }
+  let s = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+    <marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--gold)"/></marker></defs>`;
+  for (const [a, b, cls, label, route, at] of EDGES) {
+    const pts = route || anchor(a, b);
+    s += `<path class="edge ${cls}" d="M${pts.map(p => p.join(",")).join(" L")}" marker-end="url(#${cls ? "ahm" : "ah"})"/>`;
+    if (!label) continue;
+    let lx, ly, anchorTxt = "middle";
+    if (at) { [lx, ly] = at; anchorTxt = at[2] || "middle"; }
+    else if (pts[0][0] === pts[1][0]) { lx = pts[0][0] + 8; ly = (pts[0][1] + pts[1][1]) / 2 + 4; anchorTxt = "start"; }
+    else { lx = (pts[0][0] + pts[1][0]) / 2; ly = pts[0][1] - 9; }
+    s += `<text class="elabel" x="${lx}" y="${ly}" text-anchor="${anchorTxt}">${label}</text>`;
   }
   for (const [id, n] of Object.entries(NODES)) {
     s += `<g class="node" data-id="${id}" tabindex="0" role="button" aria-label="${esc(n.t)}">
-      <rect x="${n.x}" y="${n.y}" width="${W}" height="${H}" rx="3"/>
-      <text x="${n.x + 12}" y="${n.y + 23}" font-size="13" font-weight="600">${esc(n.t)}</text>
-      <text class="sub" x="${n.x + 12}" y="${n.y + 41}">${esc(n.s)}</text></g>`;
+      <rect x="${n.x}" y="${n.y}" width="${W}" height="${H}" rx="4"/>
+      <text x="${n.x + 16}" y="${n.y + 36}" font-size="17.5" font-weight="600">${esc(n.t)}</text>
+      <text class="sub" x="${n.x + 16}" y="${n.y + 60}">${esc(n.s)}</text></g>`;
   }
   svg.innerHTML = s;
   const pick = id => {
     svg.querySelectorAll(".node").forEach(g => g.classList.toggle("sel", g.dataset.id === id));
     const n = NODES[id];
-    document.getElementById("detail").innerHTML = `<div class="eyebrow">Servicio</div><h3>${esc(n.t)}</h3>
+    document.getElementById("detail").innerHTML = `<div><div class="eyebrow">Servicio</div><h3 style="margin-top:4px">${esc(n.t)}</h3><p class="lead" style="margin-top:4px">${esc(n.s)}</p></div>
       <div><div class="eyebrow" style="margin-bottom:4px">Recurso Terraform</div><code>${esc(n.tf)}</code></div>
       <div><div class="eyebrow" style="margin-bottom:4px">Configuración</div><ul>${n.cfg.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
-      <div><div class="eyebrow" style="margin-bottom:4px">Permisos</div><p style="font-size:.86rem">${esc(n.iam)}</p></div>`;
+      <div><div class="eyebrow" style="margin-bottom:4px">Permisos</div><p>${esc(n.iam)}</p></div>`;
   };
   svg.addEventListener("click", e => { const g = e.target.closest(".node"); if (g) pick(g.dataset.id); });
   svg.addEventListener("keydown", e => { const g = e.target.closest(".node"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(g.dataset.id); } });
   pick("glue");
 })();
 
-/* ---------- Pipeline detallado ---------- */
-const DETAIL = [
-  ["Programar","EventBridge Scheduler dispara la Lambda cada día a las 03:10 UTC. Si la invocación falla, reintenta 3 veces y luego envía el evento a la cola SQS DLQ.",
-    ["Cron con zona UTC","Sin ventana flexible","Se pausa sin borrar"],["Invocación diaria","Corrida manual con trigger_pipeline.sh"]],
-  ["Ingerir","La Lambda pide games, teams y standings de la NFL 2024 a API-Sports. Primero descarga todo y después escribe, para no dejar fotografías incompletas.",
-    ["3 intentos HTTP con backoff","Corta reintentos si se acaba el tiempo","Si el plan rechaza la temporada, falla tras 1 solicitud"],["335 partidos, 34 equipos, 32 posiciones","3 solicitudes de 100 diarias"]],
-  ["Guardar raw","Cada respuesta se guarda sin modificar en S3 raw/, junto con metadatos (run_id, fecha, temporada y límite de la API restante).",
-    ["Ruta determinista por día: los reintentos sobrescriben","JSON UTF-8"],["3 objetos, 331 KB"]],
-  ["Vista operacional","La Lambda escribe cada partido en DynamoDB y un registro de control de la corrida, que pasa por RAW_READY, GLUE_STARTED o FAILED.",
-    ["BatchWrite con sobrescritura","TTL de 400 días en partidos"],["335 ítems GAME#","1 ítem RUN#"]],
-  ["Transformar","Glue lee los 3 JSON de la corrida, los aplana en Python con un esquema fijo, borra la temporada previa y escribe Parquet.",
-    ["Glue 5.0, G.1X × 2","Sin inferencia de esquema","Traceback completo si falla"],["SUCCEEDED en 65 s","335 / 34 / 32 filas"]],
-  ["Publicar curated","Los Parquet quedan particionados por liga, temporada y mes. El Glue Catalog los expone como tablas con partition projection.",
-    ["Snappy","Particiones Hive","Catálogo = esquema probado"],["9 archivos, 98 KB"]],
-  ["Consultar","Athena ejecuta las 3 consultas SQL en un workgroup con límite de bytes. run_athena_queries.py guarda resultados y métricas.",
-    ["Engine v3","Límite de 100 MiB por consulta","Filtro por particiones"],["3 de 3 SUCCEEDED","9–13 KB escaneados"]]
-];
-document.getElementById("steps").innerHTML = DETAIL.map(([t, d, cfg, res], i) => `<div class="step">
-  <div class="k">${String(i + 1).padStart(2, "0")}</div>
-  <div><h3>${t}</h3><p>${d}</p></div>
-  <div><div class="lbl">Configuración</div><ul>${cfg.map(c => `<li>${c}</li>`).join("")}</ul></div>
-  <div><div class="lbl">Resultado real</div><ul>${res.map(c => `<li>${c}</li>`).join("")}</ul></div></div>`).join("");
 </script>

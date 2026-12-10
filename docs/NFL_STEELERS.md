@@ -39,7 +39,7 @@ El plan gratuito de API-Sports solo da acceso a las temporadas **2022 a 2024**. 
 El pipeline completo se ejecutó en `us-east-2`: Lambda (335 partidos, 34 equipos, 32 posiciones), Glue `SUCCEEDED` y 3 de 3 consultas de Athena en `SUCCEEDED`, con 9–13 KB escaneados por consulta.
 
 - La página [`docs/resultados_nfl_2024.html`](resultados_nfl_2024.html) muestra el récord 10-7, la eliminación 14-28 en Wild Card, la diferencia de puntos por partido y la bitácora.
-- La presentación completa del proyecto está en [`docs/presentacion_nfl.html`](presentacion_nfl.html): la corrida real paso a paso, la arquitectura, el pipeline y la estructura del repositorio.
+- La presentación del proyecto está en [`docs/presentacion_nfl.html`](presentacion_nfl.html): la corrida real paso a paso y el diagrama de arquitectura.
 - Los archivos originales de Athena están en `evidencias/nfl_2024/`.
 
 ## Probarlo en AWS CloudShell
