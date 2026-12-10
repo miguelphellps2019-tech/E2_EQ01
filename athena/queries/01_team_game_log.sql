@@ -1,6 +1,9 @@
 -- Consulta 1: bitácora de partidos del equipo foco ({{TEAM}}) en la temporada.
 -- Filtra por las particiones league_id/season/event_month para escanear solo esa temporada.
+-- stage distingue pretemporada, temporada regular y playoffs (la API repite "Week 1..3").
+-- game_date está en UTC: los partidos nocturnos de EE. UU. aparecen con fecha del día siguiente.
 SELECT
+    stage,
     week,
     CAST(kickoff AS DATE) AS game_date,
     CASE WHEN home_team_name = '{{TEAM}}' THEN 'Local' ELSE 'Visitante' END AS venue,
